@@ -4,6 +4,11 @@ import React from "react";
 import dynamic from "next/dynamic";
 
 // Client-side tools loaded dynamically (ssr: false) to prevent hydration mismatches
+const ColorWorkspace = dynamic(
+  () => import("@/components/tools/shared/color/ColorWorkspace").then((mod) => mod.ColorWorkspace),
+  { ssr: false }
+);
+
 const MergeTool = dynamic(
   () => import("@/components/tools/pdf/merge-tool").then((mod) => mod.MergeTool),
   { ssr: false }
@@ -217,6 +222,21 @@ const SignPdfTool = dynamic(
 
 export function ToolWorkspaceClient({ slug }: { slug: string }) {
   switch (slug) {
+    case "hex-to-rgb":
+    case "rgb-to-hex":
+    case "hex-to-hsl":
+    case "hsl-to-hex":
+    case "cmyk-to-rgb":
+    case "rgb-to-cmyk":
+    case "contrast-checker":
+    case "wcag-contrast-checker":
+    case "color-blender":
+    case "shade-generator":
+    case "color-shade-generator":
+    case "color-blindness-simulator":
+    case "css-gradient-generator":
+    case "gradient-generator":
+      return <ColorWorkspace activeTool={slug} />;
     case "merge-pdf":
       return <MergeTool />;
     case "split-pdf":
@@ -294,7 +314,6 @@ export function ToolWorkspaceClient({ slug }: { slug: string }) {
     case "tip-calculator":
       return <TipCalculator />;
     case "json-formatter":
-    case "css-gradient-generator":
     case "env-validator":
     case "case-converter":
     case "lorem-ipsum-generator":

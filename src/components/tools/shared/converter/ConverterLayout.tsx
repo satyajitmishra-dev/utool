@@ -43,6 +43,7 @@ const FORMAT_NAME_MAP: Record<string, string> = {
 
 interface ConverterLayoutProps {
   config: ToolRegistryEntry | any; // Supports custom registry and standard base config
+  hideWrapper?: boolean;
 }
 
 const DEFAULT_SETTINGS: ConverterSettingsState = {
@@ -56,7 +57,7 @@ const DEFAULT_SETTINGS: ConverterSettingsState = {
   imageBgColor: '#FFFFFF',
 };
 
-export function ConverterLayout({ config: rawConfig }: ConverterLayoutProps) {
+export function ConverterLayout({ config: rawConfig, hideWrapper = false }: ConverterLayoutProps) {
   // 1. Load actual registry configurations or fallback to raw config
   const slug = rawConfig.slug;
   const config = getConverter(slug) || rawConfig;
@@ -511,6 +512,154 @@ export function ConverterLayout({ config: rawConfig }: ConverterLayoutProps) {
         symbol: u.symbol,
       }));
     }
+  }
+
+  if (hideWrapper) {
+    return (
+      <div className="space-y-6 w-full">
+        {/* Offline Alert Banner */}
+        {!isOnline && (
+          <div className="bg-amber-500/10 border border-amber-500/25 px-4 py-2.5 text-center text-xs text-amber-600 dark:text-amber-400 font-bold flex items-center justify-center gap-2 rounded-xl">
+            <CloudAlert className="h-4.5 w-4.5" />
+            <span>Local Mode: Your data is processed 100% locally. Internet is currently disconnected.</span>
+          </div>
+        )}
+
+        {/* Frankfurter API Cache Warning Banner */}
+        {rateWarning && isOnline && (
+          <div className="bg-cyan-500/10 border border-cyan-500/25 px-4 py-2.5 text-center text-xs text-cyan-600 dark:text-cyan-400 font-bold flex items-center justify-center gap-2 rounded-xl">
+            <Wifi className="h-4.5 w-4.5" />
+            <span>{rateWarning}</span>
+          </div>
+        )}
+
+        {/* Dynamic Favorites Section */}
+        <ConverterFavorites
+          favorites={favorites}
+          onSelectFavorite={(fav) => {
+            setFromUnit(fav.fromUnit);
+            setToUnit(fav.toUnit);
+            toast.info(`Switched units to ${fav.fromUnit} ⇄ ${fav.toUnit}`);
+          }}
+          onRemoveFavorite={(fav) => {
+            const { items } = toggleFavoriteItem(slug, fav);
+            setFavorites(items);
+          }}
+        />
+
+        {/* Operational Workspace Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-11 border border-border rounded-3xl p-6 bg-card/45 shadow-xs relative gap-6 items-stretch">
+          {/* Left / Input column */}
+          <div className="md:col-span-5 space-y-4 flex flex-col justify-between">
+            <ConverterSelect
+              id="source-unit-select"
+              label="Convert From"
+              options={selectOptions}
+              selected={fromUnit}
+              onChange={(val) => {
+                setFromUnit(val);
+                if (config.customConverterId === 'csv-json' || config.customConverterId === 'json-csv') {
+                  setToUnit(val === 'CSV' ? 'JSON' : 'CSV');
+                }
+              }}
+            />
+
+            <ConverterInput
+              inputMode={config.inputMode}
+              value={inputValue}
+              onChange={setInputValue}
+              error={validationError}
+              placeholder={
+                config.customConverterId === 'png-jpg'
+                  ? (slug === 'jpg-to-png' ? 'Paste image or drag JPG/JPEG files here...' : 'Paste image or drag PNG files here...')
+                  : 'Enter value...'
+              }
+              supportedFormats={config.supportedInputFormats || []}
+              maxBytes={config.validation?.maxBytes}
+            />
+          </div>
+
+          {/* Center Swap Button column */}
+          <div className="md:col-span-1 flex items-center justify-center py-2 md:py-0">
+            <ConverterSwap onSwap={handleSwap} />
+          </div>
+
+          {/* Right / Output column */}
+          <div className="md:col-span-5 space-y-4 flex flex-col justify-between">
+            <ConverterSelect
+              id="target-unit-select"
+              label="Convert To"
+              options={selectOptions}
+              selected={toUnit}
+              onChange={(val) => {
+                setToUnit(val);
+                if (config.customConverterId === 'csv-json' || config.customConverterId === 'json-csv') {
+                  setFromUnit(val === 'CSV' ? 'JSON' : 'CSV');
+                }
+              }}
+            />
+
+            <ConverterOutput
+              outputMode={config.outputMode}
+              result={outputValue}
+              exactResult={exactValue}
+              onCopy={handleCopy}
+              onDownload={handleDownload}
+              hasCopied={hasCopied}
+              error={validationError}
+              isProcessing={isProcessing}
+            />
+          </div>
+        </div>
+
+        {/* Toolbar section */}
+        <ConverterToolbar
+          isFavorited={isFavorite(slug, fromUnit, toUnit)}
+          onReset={handleReset}
+          onCopy={handleCopy}
+          onShare={handleShare}
+          onToggleFavorite={handleToggleFavorite}
+          onToggleHistory={() => setIsHistoryOpen((prev) => !prev)}
+          onToggleSettings={() => setIsSettingsOpen((prev) => !prev)}
+          hasCopied={hasCopied}
+        />
+
+        {/* Info formula */}
+        <ConverterFormula formula={formulaUsed} fromUnit={fromUnit} toUnit={toUnit} />
+
+        {/* History Drawer Modal */}
+        <ConverterHistory
+          isOpen={isHistoryOpen}
+          onClose={() => setIsHistoryOpen(false)}
+          history={history}
+          onReload={handleReloadHistory}
+          onDelete={handleDeleteHistory}
+          onClearAll={handleClearHistory}
+          onAddToFavorites={(item) => {
+            const { items } = toggleFavoriteItem(slug, {
+              fromUnit: item.fromUnit,
+              toUnit: item.toUnit,
+              fromSymbol: item.fromSymbol,
+              toSymbol: item.toSymbol,
+            });
+            setFavorites(items);
+          }}
+          isFavCheck={(fUnit, tUnit) => isFavorite(slug, fUnit, tUnit)}
+        />
+
+        {/* Settings Modal */}
+        <ConverterSettings
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          settings={settings}
+          onSettingsChange={(newSettings) => setSettings((prev) => ({ ...prev, ...newSettings }))}
+          showStorageOption={slug === 'storage-converter'}
+          showCsvOption={config.customConverterId === 'csv-json' || config.customConverterId === 'json-csv'}
+          showJsonOption={config.customConverterId === 'csv-json' || config.customConverterId === 'json-csv'}
+          showImageOption={config.customConverterId === 'png-jpg'}
+        />
+      </div>
+    );
   }
 
   return (

@@ -2298,7 +2298,10 @@ export const FUNCTIONAL_SLUGS = new Set([
   "text-reverser", "text-sorter", "random-word-generator",
   "angle-converter", "area-converter", "energy-converter", "power-converter",
   "pressure-converter", "speed-converter", "storage-converter", "currency-converter",
-  "csv-to-json-converter", "png-to-jpg-converter"
+  "csv-to-json-converter", "png-to-jpg-converter",
+  "hex-to-rgb", "rgb-to-hex", "hex-to-hsl", "hsl-to-hex", "cmyk-to-rgb", "rgb-to-cmyk",
+  "contrast-checker", "wcag-contrast-checker", "color-blender", "shade-generator",
+  "color-shade-generator", "color-blindness-simulator", "gradient-generator"
 ]);
 
 export function getDefaultToolStatus(tool: RegistryTool): Partial<RegistryTool> {
