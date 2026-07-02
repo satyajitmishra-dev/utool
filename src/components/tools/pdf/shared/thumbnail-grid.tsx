@@ -98,22 +98,45 @@ function ThumbnailCard({
 
   useEffect(() => {
     let active = true;
+    let localUrl: string | null = null;
+
     const loadThumbnail = async () => {
       setRendering(true);
-      try {
-        const url = await renderPageToDataUrl(item.buffer, item.fileName, item.originalPageNumber);
-        if (active) {
-          setDataUrl(url);
+      const isImage = /\.(jpg|jpeg|png|webp|gif)$/i.test(item.fileName);
+
+      if (isImage) {
+        try {
+          const blob = new Blob([item.buffer]);
+          localUrl = URL.createObjectURL(blob);
+          if (active) {
+            setDataUrl(localUrl);
+          }
+        } catch (err) {
+          console.error("Failed creating image thumbnail URL:", err);
+        } finally {
+          if (active) setRendering(false);
         }
-      } catch (err) {
-        console.error("Failed rendering thumbnail:", err);
-      } finally {
-        if (active) setRendering(false);
+      } else {
+        try {
+          const url = await renderPageToDataUrl(item.buffer, item.fileName, item.originalPageNumber);
+          if (active) {
+            setDataUrl(url);
+          }
+        } catch (err) {
+          console.error("Failed rendering PDF thumbnail:", err);
+        } finally {
+          if (active) setRendering(false);
+        }
       }
     };
+
     loadThumbnail();
+
     return () => {
       active = false;
+      if (localUrl) {
+        URL.revokeObjectURL(localUrl);
+      }
     };
   }, [item.buffer, item.fileName, item.originalPageNumber, renderPageToDataUrl]);
 
