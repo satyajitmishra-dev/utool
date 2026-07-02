@@ -2301,7 +2301,8 @@ export const FUNCTIONAL_SLUGS = new Set([
   "csv-to-json-converter", "png-to-jpg-converter",
   "hex-to-rgb", "rgb-to-hex", "hex-to-hsl", "hsl-to-hex", "cmyk-to-rgb", "rgb-to-cmyk",
   "contrast-checker", "wcag-contrast-checker", "color-blender", "shade-generator",
-  "color-shade-generator", "color-blindness-simulator", "gradient-generator"
+  "color-shade-generator", "color-blindness-simulator", "gradient-generator",
+  "password-strength", "jwt-parser", "html-escape", "html-unescape", "hash-sha512", "bcrypt-generator"
 ]);
 
 export function getDefaultToolStatus(tool: RegistryTool): Partial<RegistryTool> {

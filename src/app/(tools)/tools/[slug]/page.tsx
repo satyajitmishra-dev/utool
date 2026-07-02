@@ -82,7 +82,7 @@ export default async function ProgrammaticToolPage({ params }: Props) {
 
   const isReady = tool.status === "Live" || tool.status === "Beta";
 
-  const isColorTool = tool.category === "Color";
+  const isSelfLayoutTool = tool.category === "Color" || tool.category === "Security";
 
   // 2. Wrap all layouts in the unified ToolWorkspaceLayout
   return (
@@ -91,7 +91,7 @@ export default async function ProgrammaticToolPage({ params }: Props) {
       {faqSchema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
 
-      {isColorTool && isReady ? (
+      {isSelfLayoutTool && isReady ? (
         <ToolWorkspaceClient slug={tool.parentToolSlug || slug} />
       ) : (
         <ToolWorkspaceLayout tool={tool} allTools={allMergedTools}>

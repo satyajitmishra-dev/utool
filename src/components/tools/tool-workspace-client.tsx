@@ -9,6 +9,11 @@ const ColorWorkspace = dynamic(
   { ssr: false }
 );
 
+const SecurityWorkspace = dynamic(
+  () => import("@/components/tools/shared/security/SecurityWorkspace").then((mod) => mod.SecurityWorkspace),
+  { ssr: false }
+);
+
 const MergeTool = dynamic(
   () => import("@/components/tools/pdf/merge-tool").then((mod) => mod.MergeTool),
   { ssr: false }
@@ -237,6 +242,13 @@ export function ToolWorkspaceClient({ slug }: { slug: string }) {
     case "css-gradient-generator":
     case "gradient-generator":
       return <ColorWorkspace activeTool={slug} />;
+    case "password-strength":
+    case "jwt-parser":
+    case "html-escape":
+    case "html-unescape":
+    case "hash-sha512":
+    case "bcrypt-generator":
+      return <SecurityWorkspace activeTool={slug} />;
     case "merge-pdf":
       return <MergeTool />;
     case "split-pdf":
