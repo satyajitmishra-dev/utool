@@ -12,6 +12,7 @@ import Script from "next/script";
 import { FloatingSupport } from "@/components/support/floating-support";
 import { QuotaProvider } from "@/lib/quota/quota-hooks";
 import { QuotaModal } from "@/components/quota/QuotaModal";
+import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -99,6 +100,7 @@ export default function RootLayout({
                     className: "!bg-card !text-card-foreground !border-border",
                   }}
                 />
+                <Analytics />
               </ProProvider>
             </QuotaProvider>
           </AuthProvider>
