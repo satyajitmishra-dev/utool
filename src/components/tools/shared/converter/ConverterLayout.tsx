@@ -8,6 +8,14 @@ import { getFavorites, toggleFavoriteItem, FavoriteItem, isFavorite } from '@/li
 import { UNIT_CONFIG_MAP, getStorageUnits } from '@/lib/converters/units';
 import { CURRENCY_CATALOG, fetchExchangeRates } from '@/lib/converters/currency';
 import { packageBatchZip } from '@/lib/converters/image';
+import { getImageConverterConfig } from '@/lib/image/registry';
+import dynamic from 'next/dynamic';
+
+const ImageWorkspace = dynamic(
+  () => import('@/components/tools/shared/image').then((mod) => mod.ImageWorkspace),
+  { ssr: false }
+);
+
 
 import { ConverterHeader } from './ConverterHeader';
 import { ConverterToolbar } from './ConverterToolbar';
@@ -58,8 +66,13 @@ const DEFAULT_SETTINGS: ConverterSettingsState = {
 };
 
 export function ConverterLayout({ config: rawConfig, hideWrapper = false }: ConverterLayoutProps) {
-  // 1. Load actual registry configurations or fallback to raw config
   const slug = rawConfig.slug;
+  const imageConfig = getImageConverterConfig(slug) || (rawConfig.customConverterId === 'png-jpg' ? getImageConverterConfig('png-to-jpg') : undefined);
+  if (imageConfig) {
+    return <ImageWorkspace config={imageConfig} />;
+  }
+
+  // 1. Load actual registry configurations or fallback to raw config
   const config = getConverter(slug) || rawConfig;
 
   // 2. React state hook variables

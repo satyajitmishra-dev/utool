@@ -164,18 +164,6 @@ export default function ToolExecutionClient({ hideHeader = false }: { hideHeader
       inputPlaceholder: "[a-zA-Z]+\n---REGEX---\ng\n---REGEX---\nThis is a test of regex matching.",
       credits: 1,
     },
-    "heic-to-jpg": {
-      name: "HEIC to JPG Converter",
-      desc: "Convert Apple HEIC photos to JPG format.",
-      inputPlaceholder: "Enter base64 raw HEIC text or drop HEIC file here...",
-      credits: 1,
-    },
-    "svg-to-png": {
-      name: "SVG to PNG Converter",
-      desc: "Convert SVG vector graphics to PNG images.",
-      inputPlaceholder: "Paste your raw SVG code here...",
-      credits: 1,
-    },
   };
 
   const currentTool = toolsMeta[slug] || {
@@ -428,14 +416,6 @@ Net Price (Before Tax): $${(price / (1 + gstPercent / 100)).toFixed(2)}`);
             });
             setOutput(matchReports.length > 0 ? matchReports.join("\n") : "No matches found.");
           }
-        } else if (slug === "heic-to-jpg") {
-          setOutput("Simulated HEIC to JPG conversion:\nSuccess! Your Apple HEIC image has been converted to JPG format locally.\nDownload file: converted.jpg");
-        } else if (slug === "svg-to-png") {
-          const svgString = input.trim();
-          if (!svgString.startsWith("<svg") && !svgString.startsWith("<?xml")) {
-            throw new Error("Invalid SVG input: Must start with '<svg' or XML declaration");
-          }
-          setOutput("Simulated SVG to PNG conversion:\nSuccess! Scalable Vector Graphics converted to PNG raster format locally.\nDownload file: converted.png");
         } else {
           setOutput(`Success!\nUtility execution output for parameter: ${input}`);
         }

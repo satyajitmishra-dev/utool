@@ -99,6 +99,130 @@ export function ExperienceIllustration({ variant, className }: ExperienceIllustr
   };
 
   switch (variant) {
+    case "glitch-portal":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[320px] w-full ${className}`}>
+          {/* Outer orbiting ring of floating icons */}
+          <ParallaxItem offset={30} className="absolute inset-0 z-0">
+            <FloatItem speed={2.5} range={14} className="absolute top-[5%] left-[10%] text-purple-400/25">
+              <FileText size={36} className="transform -rotate-12" />
+            </FloatItem>
+            <FloatItem speed={4} range={20} className="absolute top-[8%] right-[12%] text-fuchsia-400/25">
+              <Wrench size={32} className="transform rotate-45" />
+            </FloatItem>
+            <FloatItem speed={3} range={12} className="absolute bottom-[15%] left-[8%] text-pink-400/25">
+              <Settings size={28} className="animate-spin-slow" />
+            </FloatItem>
+            <FloatItem speed={5} range={16} className="absolute bottom-[8%] right-[10%] text-violet-400/25">
+              <Sparkles size={30} />
+            </FloatItem>
+            <FloatItem speed={3.5} range={10} className="absolute top-[45%] left-[3%] text-indigo-400/20">
+              <Compass size={24} />
+            </FloatItem>
+            <FloatItem speed={4.5} range={14} className="absolute top-[40%] right-[5%] text-cyan-400/20">
+              <HelpCircle size={22} />
+            </FloatItem>
+          </ParallaxItem>
+
+          {/* Central portal visualization */}
+          <div className="relative z-10 flex flex-col items-center">
+            {/* Pulsing outer glow rings */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <motion.div
+                animate={{ scale: [1, 1.15, 1], opacity: [0.15, 0.05, 0.15] }}
+                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                className="absolute w-72 h-72 rounded-full border-2 border-purple-500/20"
+              />
+              <motion.div
+                animate={{ scale: [1, 1.25, 1], opacity: [0.1, 0.03, 0.1] }}
+                transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+                className="absolute w-80 h-80 rounded-full border border-fuchsia-500/15"
+              />
+            </div>
+
+            {/* Portal ring */}
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+              className="relative w-56 h-56 md:w-64 md:h-64 rounded-full border-2 border-dashed border-purple-500/30 flex items-center justify-center"
+            >
+              {/* Orbiting dot markers on the ring */}
+              <motion.div
+                animate={{ rotate: -360 }}
+                transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+                className="absolute w-full h-full"
+              >
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-purple-500 shadow-lg shadow-purple-500/50" />
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-2 h-2 rounded-full bg-fuchsia-500 shadow-lg shadow-fuchsia-500/50" />
+                <div className="absolute top-1/2 left-0 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-pink-500 shadow-lg shadow-pink-500/50" />
+                <div className="absolute top-1/2 right-0 -translate-y-1/2 translate-x-1/2 w-2 h-2 rounded-full bg-violet-400 shadow-lg shadow-violet-400/50" />
+              </motion.div>
+
+              {/* Inner gradient portal */}
+              <div className="relative w-40 h-40 md:w-48 md:h-48 rounded-full bg-gradient-to-br from-purple-600/20 via-fuchsia-600/10 to-transparent backdrop-blur-sm border border-purple-500/20 flex items-center justify-center overflow-hidden">
+                {/* Animated scan line */}
+                <motion.div
+                  animate={{ y: ["-100%", "200%"] }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                  className="absolute inset-x-0 h-8 bg-gradient-to-b from-transparent via-purple-400/10 to-transparent pointer-events-none"
+                />
+
+                {/* Massive 404 glitch text */}
+                <div className="relative select-none">
+                  <motion.span
+                    animate={{ opacity: [1, 0.7, 1, 0.5, 1] }}
+                    transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                    className="text-6xl md:text-7xl font-black tracking-tighter bg-gradient-to-b from-purple-300 via-fuchsia-400 to-pink-500 bg-clip-text text-transparent drop-shadow-2xl"
+                  >
+                    404
+                  </motion.span>
+                  {/* Glitch layers */}
+                  <motion.span
+                    animate={{ x: [-2, 2, -1, 0], opacity: [0, 0.6, 0, 0.4, 0] }}
+                    transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+                    className="absolute inset-0 text-6xl md:text-7xl font-black tracking-tighter text-cyan-400/40"
+                    aria-hidden="true"
+                  >
+                    404
+                  </motion.span>
+                  <motion.span
+                    animate={{ x: [2, -2, 1, 0], opacity: [0, 0.5, 0, 0.3, 0] }}
+                    transition={{ duration: 2, repeat: Infinity, repeatDelay: 3, delay: 0.1 }}
+                    className="absolute inset-0 text-6xl md:text-7xl font-black tracking-tighter text-red-400/30"
+                    aria-hidden="true"
+                  >
+                    404
+                  </motion.span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Confused robot peeking from below the portal */}
+            <motion.div
+              animate={{ y: [0, -6, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              className="relative -mt-6 z-20"
+            >
+              {renderRobotFace("confused")}
+            </motion.div>
+
+            {/* Status badge */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="mt-6 text-xs text-muted-foreground flex items-center gap-2 bg-card/80 backdrop-blur-md px-4 py-2 rounded-full border border-border/60 shadow-sm"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-purple-500" />
+              </span>
+              <span className="font-semibold">Page not found in workspace registry</span>
+            </motion.div>
+          </div>
+        </div>
+      );
+
     case "lost-toolbox":
       return (
         <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>

@@ -2,8 +2,14 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
+import { getImageConverterConfig } from "@/lib/image/registry";
 
 // Client-side tools loaded dynamically (ssr: false) to prevent hydration mismatches
+const ImageWorkspace = dynamic(
+  () => import("@/components/tools/shared/image").then((mod) => mod.ImageWorkspace),
+  { ssr: false }
+);
+
 const ColorWorkspace = dynamic(
   () => import("@/components/tools/shared/color/ColorWorkspace").then((mod) => mod.ColorWorkspace),
   { ssr: false }
@@ -226,6 +232,11 @@ const SignPdfTool = dynamic(
 
 
 export function ToolWorkspaceClient({ slug }: { slug: string }) {
+  const imageConfig = getImageConverterConfig(slug);
+  if (imageConfig) {
+    return <ImageWorkspace config={imageConfig} />;
+  }
+
   switch (slug) {
     case "hex-to-rgb":
     case "rgb-to-hex":

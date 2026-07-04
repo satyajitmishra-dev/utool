@@ -71,11 +71,11 @@ export interface StateConfig {
 export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   "404": {
     state: "404",
-    title: "404: Lost in the Sandbox",
-    subtitle: "This utility is uncharted.",
-    description: "We couldn't find the page or tool you were looking for. Let's get you back on track: search for another utility, play our mini-game, or select one of our popular tools below.",
-    illustrationVariant: "lost-toolbox",
-    gradientVariant: "premium",
+    title: "This page doesn\u2019t exist",
+    subtitle: "Error 404 \u2014 Page Not Found",
+    description: "The link you followed may be broken, the page may have been removed, or you might have typed the URL incorrectly. Don\u2019t worry \u2014 use the search below to find the tool you need, play our mini-game while you\u2019re here, or explore our most popular utilities.",
+    illustrationVariant: "glitch-portal",
+    gradientVariant: "purple",
     noIndex: true,
     features: {
       showSearch: true,
@@ -83,15 +83,18 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
       showRecommendations: true,
       showRecentTools: true,
       showFacts: true,
+      showTips: true,
       showFeedback: true,
     },
     extraConfig: {
       showRobotSpeech: true,
+      errorCode: "ERR_NOT_FOUND_404",
     },
     actions: [
-      { label: "Surprise Me", actionType: "surprise-me", variant: "primary" },
-      { label: "Go Home", actionType: "home", variant: "secondary" },
+      { label: "Search All Tools", actionType: "home", variant: "primary" },
+      { label: "Surprise Me", actionType: "surprise-me", variant: "secondary" },
       { label: "Go Back", actionType: "back", variant: "ghost" },
+      { label: "Report Broken Link", actionType: "report-broken", variant: "ghost" },
     ],
   },
   "offline": {

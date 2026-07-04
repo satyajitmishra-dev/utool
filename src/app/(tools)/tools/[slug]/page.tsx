@@ -32,6 +32,9 @@ import { ToolWorkspaceClient } from "@/components/tools/tool-workspace-client";
 import { ComingSoonWorkspace } from "@/components/tools/ComingSoonWorkspace";
 import { Button } from "@/components/ui/button";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { getImageConverterConfig } from "@/lib/image/registry";
+import { ImageWorkspace } from "@/components/tools/shared/image";
+
 
 
 interface Props {
@@ -81,6 +84,8 @@ export default async function ProgrammaticToolPage({ params }: Props) {
       : computeRelatedTools(tool, allMergedTools, 6);
 
   const isReady = tool.status === "Live" || tool.status === "Beta";
+  const effectiveSlug = tool.parentToolSlug || slug;
+  const imageConfig = getImageConverterConfig(effectiveSlug);
 
   const isSelfLayoutTool = tool.category === "Color" || tool.category === "Security";
 
@@ -92,13 +97,15 @@ export default async function ProgrammaticToolPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
 
       {isSelfLayoutTool && isReady ? (
-        <ToolWorkspaceClient slug={tool.parentToolSlug || slug} />
+        <ToolWorkspaceClient slug={effectiveSlug} />
       ) : (
         <ToolWorkspaceLayout tool={tool} allTools={allMergedTools}>
-          {tool.isConverter && isReady ? (
+          {imageConfig && isReady ? (
+            <ImageWorkspace config={imageConfig} />
+          ) : tool.isConverter && isReady ? (
             <ConverterLayout config={tool as any} hideWrapper={true} />
           ) : isReady ? (
-            <ToolWorkspaceClient slug={tool.parentToolSlug || slug} />
+            <ToolWorkspaceClient slug={effectiveSlug} />
           ) : (
             <ComingSoonWorkspace
               toolId={tool.slug}
