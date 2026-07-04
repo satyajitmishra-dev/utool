@@ -88,19 +88,20 @@ export const quota = {
     const isOnline = typeof window !== "undefined" ? window.navigator.onLine : true;
     const loggedIn = this.isLoggedIn();
 
-    // Offline Checks
-    if (!isOnline) {
-      if (!loggedIn) {
-        // Guests are allowed to run tools offline using local limits
-        const localGuest = getLocalGuestUsage();
-        if (localGuest.dailyCount >= 2) {
-          throw new QuotaExceededError("Guest daily limit of 2 uses reached. Please log in or sign up to continue.");
-        }
-        return true;
-      } else {
-        // Logged-in users are blocked offline to avoid desync
-        throw new OfflineBlockedError();
+    // Guests check (both online and offline)
+    if (!loggedIn) {
+      const localGuest = getLocalGuestUsage();
+      const guestLimit = 2; // Guest daily limit
+      if (localGuest.dailyCount >= guestLimit) {
+        throw new QuotaExceededError(`Guest daily limit of ${guestLimit} uses reached. Please log in or sign up to continue.`);
       }
+      return true;
+    }
+
+    // Offline check for logged-in users
+    if (!isOnline) {
+      // Logged-in users are blocked offline to avoid desync
+      throw new OfflineBlockedError();
     }
 
     // Load current cached status

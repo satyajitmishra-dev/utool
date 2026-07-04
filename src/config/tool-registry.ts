@@ -1810,6 +1810,216 @@ const STATIC_TOOL_REGISTRY: RegistryTool[] = [
       }
     ],
     "relatedTools": []
+  },
+  
+  // AI Platform Tools
+  {
+    id: "essay-writer",
+    slug: "essay-writer",
+    name: "Essay Writer",
+    description: "Write essays on any topic with custom styles and lengths.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "PenTool",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Essay Writer Online — No Word Limits | utool",
+      description: "Write high-quality, plagiarism-free essays instantly with our advanced AI essay generator. Tailor by education level, style, and tone. Try utool!",
+      keywords: ["ai essay writer", "essay generator", "write essay online"]
+    },
+    relatedTools: ["paragraph-writer", "cover-letter"]
+  },
+  {
+    id: "paragraph-writer",
+    slug: "paragraph-writer",
+    name: "Paragraph Writer",
+    description: "Generate highly engaging paragraphs on any topic.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "FileText",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Paragraph Writer — Generate Content Instantly | utool",
+      description: "Generate highly engaging paragraphs for blogs, essays, or emails on any topic. Customize keywords, tone, and language locally. Try utool!",
+      keywords: ["paragraph writer", "paragraph generator"]
+    },
+    relatedTools: ["essay-writer", "text-simplifier"]
+  },
+  {
+    id: "grammar-checker",
+    slug: "grammar-checker",
+    name: "Grammar Checker",
+    description: "Instantly check spelling, grammar, and style errors.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "FileCheck",
+    isActive: true,
+    seoMeta: {
+      title: "Free Online Grammar Checker — Correct Mistakes Instantly | utool",
+      description: "Check and correct spelling, grammar, syntax, and punctuation mistakes instantly. Detailed explanations included. Try utool!",
+      keywords: ["grammar checker", "spell check"]
+    },
+    relatedTools: ["text-simplifier", "paragraph-writer"]
+  },
+  {
+    id: "text-simplifier",
+    slug: "text-simplifier",
+    name: "Text Simplifier",
+    description: "Simplify complex articles or texts into easy-to-read content.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Sliders",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Text Simplifier — Read Complex Texts Easily | utool",
+      description: "Simplify complex reading materials, articles, and legal documents. Perfect for students and children. Try utool!",
+      keywords: ["text simplifier", "simplify text"]
+    },
+    relatedTools: ["grammar-checker", "paragraph-writer"]
+  },
+  {
+    id: "cover-letter",
+    slug: "cover-letter",
+    name: "Cover Letter Generator",
+    description: "Create tailored, ATS-friendly cover letters.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "User",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Cover Letter Generator — Tailored for ATS | utool",
+      description: "Create highly professional, tailored cover letters matching job descriptions in seconds using AI. Try utool!",
+      keywords: ["cover letter generator", "write cover letter"]
+    },
+    relatedTools: ["essay-writer", "resume-builder"]
+  },
+  {
+    id: "code-generator",
+    slug: "code-generator",
+    name: "AI Code Generator",
+    description: "Generate clean, optimized code in any language.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "FileCode",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Code Generator — Write Code Instantly | utool",
+      description: "Generate optimized source code in JavaScript, Python, Java, SQL, and HTML. Custom complexities and documentations. Try utool!",
+      keywords: ["ai code generator", "code writer"]
+    },
+    relatedTools: ["code-explainer", "markdown-preview"]
+  },
+  {
+    id: "code-explainer",
+    slug: "code-explainer",
+    name: "AI Code Explainer",
+    description: "Understand code files instantly with details.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Cpu",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Code Explainer — Learn Programming Instantly | utool",
+      description: "Paste any code block and get step-by-step explanations, time complexity, and optimization suggestions. Try utool!",
+      keywords: ["code explainer", "explain code"]
+    },
+    relatedTools: ["code-generator", "markdown-preview"]
+  },
+  {
+    id: "pdf-summarizer",
+    slug: "pdf-summarizer",
+    name: "PDF Summarizer",
+    description: "Upload PDFs and extract core bullet points instantly.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Layers",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI PDF Summarizer — Extract Key Insights Online | utool",
+      description: "Upload documents and extract core bullet points, executive summaries, and action items instantly with AI. Try utool!",
+      keywords: ["pdf summarizer", "summarize document"]
+    },
+    relatedTools: ["image-ocr", "meeting-notes"]
+  },
+  {
+    id: "image-ocr",
+    slug: "image-ocr",
+    name: "Image OCR",
+    description: "Extract text from any images or photos and edit/translate it.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Camera",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Image OCR — Extract Text from Photos | utool",
+      description: "Perform high-accuracy optical character recognition (OCR) on images and PDFs. Re-format or translate extracted text. Try utool!",
+      keywords: ["image ocr", "extract text from image"]
+    },
+    relatedTools: ["pdf-summarizer", "text-simplifier"]
+  },
+  {
+    id: "meeting-notes",
+    slug: "meeting-notes",
+    name: "Meeting Notes Summarizer",
+    description: "Convert meeting audio recordings into structured summaries.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "FileText",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Meeting Notes Generator — Audio Transcripts | utool",
+      description: "Convert meeting audio recordings into structured executive summaries, participant notes, and action items. Try utool!",
+      keywords: ["meeting notes generator", "transcribe meeting"]
+    },
+    relatedTools: ["speech-to-text", "pdf-summarizer"]
+  },
+  {
+    id: "speech-to-text",
+    slug: "speech-to-text",
+    name: "Speech to Text",
+    description: "Transcribe audio recordings into high-fidelity text files.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Music",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Speech to Text — Transcribe Audio Online | utool",
+      description: "Convert MP3, WAV, and M4A audio files into accurate written transcripts using advanced Whisper AI. Try utool!",
+      keywords: ["speech to text", "audio transcription"]
+    },
+    relatedTools: ["meeting-notes", "text-to-speech"]
+  },
+  {
+    id: "text-to-speech",
+    slug: "text-to-speech",
+    name: "Text to Speech",
+    description: "Convert text to audio speech locally using Synthesis.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Volume2",
+    isActive: true,
+    seoMeta: {
+      title: "Free Local Text to Speech — Convert Text to Audio | utool",
+      description: "Convert written text to spoken voice audio files locally inside your browser. Select speeds, pitches, and volumes. Try utool!",
+      keywords: ["text to speech", "tts online"]
+    },
+    relatedTools: ["speech-to-text", "text-simplifier"]
+  },
+  {
+    id: "prompt-generator",
+    slug: "prompt-generator",
+    name: "Image Prompt Generator",
+    description: "Build premium prompts for Midjourney, DALL-E, and Stable Diffusion.",
+    primaryTag: "AI",
+    category: "AI",
+    iconTag: "Sparkles",
+    isActive: true,
+    seoMeta: {
+      title: "Free AI Image Prompt Generator — Midjourney & DALL-E | utool",
+      description: "Build premium, highly descriptive prompts for Midjourney, Stable Diffusion, and DALL-E 3 with art styles, camera lenses, and lighting. Try utool!",
+      keywords: ["ai prompt generator", "midjourney prompt generator"]
+    },
+    relatedTools: ["code-generator", "paragraph-writer"]
   }
 ];
 
@@ -2302,7 +2512,10 @@ export const FUNCTIONAL_SLUGS = new Set([
   "hex-to-rgb", "rgb-to-hex", "hex-to-hsl", "hsl-to-hex", "cmyk-to-rgb", "rgb-to-cmyk",
   "contrast-checker", "wcag-contrast-checker", "color-blender", "shade-generator",
   "color-shade-generator", "color-blindness-simulator", "gradient-generator",
-  "password-strength", "jwt-parser", "html-escape", "html-unescape", "hash-sha512", "bcrypt-generator"
+  "password-strength", "jwt-parser", "html-escape", "html-unescape", "hash-sha512", "bcrypt-generator",
+  "essay-writer", "paragraph-writer", "grammar-checker", "text-simplifier", "cover-letter",
+  "code-generator", "code-explainer", "pdf-summarizer", "image-ocr", "meeting-notes",
+  "speech-to-text", "text-to-speech", "prompt-generator"
 ]);
 
 export function getDefaultToolStatus(tool: RegistryTool): Partial<RegistryTool> {

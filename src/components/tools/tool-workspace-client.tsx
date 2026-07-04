@@ -53,6 +53,10 @@ const URLShortenerPage = dynamic(() => import("@/app/(tools)/url-shortener/page"
 const ResumeBuilderPage = dynamic(() => import("@/app/(tools)/resume-builder/page"), { ssr: false });
 const WebPConverterPage = dynamic(() => import("@/app/(tools)/image-tools/webp-converter/page"), { ssr: false });
 const ToolExecutionClient = dynamic(() => import("@/components/tools/tool-execution-client"), { ssr: false });
+const AIWorkspace = dynamic(
+  () => import("@/components/tools/shared/ai/AIWorkspace").then((mod) => mod.AIWorkspace),
+  { ssr: false }
+);
 const MetaTagGeneratorTool = dynamic(
   () => import("@/components/tools/meta-tag-generator-tool").then((mod) => mod.MetaTagGeneratorTool),
   { ssr: false }
@@ -238,6 +242,20 @@ export function ToolWorkspaceClient({ slug }: { slug: string }) {
   }
 
   switch (slug) {
+    case "essay-writer":
+    case "paragraph-writer":
+    case "grammar-checker":
+    case "text-simplifier":
+    case "cover-letter":
+    case "code-generator":
+    case "code-explainer":
+    case "pdf-summarizer":
+    case "image-ocr":
+    case "meeting-notes":
+    case "speech-to-text":
+    case "text-to-speech":
+    case "prompt-generator":
+      return <AIWorkspace activeToolId={slug} />;
     case "hex-to-rgb":
     case "rgb-to-hex":
     case "hex-to-hsl":

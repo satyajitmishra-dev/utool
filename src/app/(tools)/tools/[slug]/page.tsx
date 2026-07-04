@@ -87,7 +87,7 @@ export default async function ProgrammaticToolPage({ params }: Props) {
   const effectiveSlug = tool.parentToolSlug || slug;
   const imageConfig = getImageConverterConfig(effectiveSlug);
 
-  const isSelfLayoutTool = tool.category === "Color" || tool.category === "Security";
+  const isSelfLayoutTool = tool.category === "Color" || tool.category === "Security" || tool.category === "AI";
 
   // 2. Wrap all layouts in the unified ToolWorkspaceLayout
   return (

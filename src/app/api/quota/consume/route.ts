@@ -33,28 +33,25 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
       }
 
-      // Check idempotency for Guests
-      const existingLogQuery = await adminDb
+      // Query guest logs (simple single-property query, no composite index needed)
+      const guestLogsQuery = await adminDb
         .collection("usage_logs")
-        .where("idempotencyKey", "==", idempotencyKey)
         .where("userId", "==", activeId)
-        .limit(1)
         .get();
 
-      if (!existingLogQuery.empty) {
+      const existingDoc = guestLogsQuery.docs.find(doc => doc.data().idempotencyKey === idempotencyKey);
+      if (existingDoc) {
         return NextResponse.json({ success: true, remaining: 1, message: "Idempotency trigger" });
       }
 
-      // Query successful guest usages today
+      // Query successful guest usages today in-memory
       const startOfToday = new Date(new Date().setUTCHours(0, 0, 0, 0));
-      const todayLogsQuery = await adminDb
-        .collection("usage_logs")
-        .where("userId", "==", activeId)
-        .where("status", "==", "success")
-        .where("timestamp", ">=", startOfToday)
-        .get();
-
-      const guestUsageCount = todayLogsQuery.size;
+      const guestUsageCount = guestLogsQuery.docs.filter(doc => {
+        const data = doc.data();
+        const timestamp = data.timestamp ? (data.timestamp.toDate ? data.timestamp.toDate() : new Date(data.timestamp)) : new Date();
+        return data.status === "success" && timestamp >= startOfToday;
+      }).length;
+      
       const guestLimit = settings.limits.guest.daily_uses === "unlimited" ? 2 : (settings.limits.guest.daily_uses ?? 2);
 
       if (success && guestUsageCount >= guestLimit) {
@@ -130,7 +127,7 @@ export async function POST(req: NextRequest) {
     // Calculate cost
     const toolCost = settings.toolCosts[toolSlug] || { resource: "daily_uses", cost: 1 };
     const targetResource = toolCost.resource;
-    const cost = toolCost.cost;
+    const cost = typeof body.customCost === "number" ? body.customCost : toolCost.cost;
 
     let transactionResult = null;
 
