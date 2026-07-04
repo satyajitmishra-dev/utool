@@ -39,9 +39,10 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { UserDetailsDrawer } from "./UserDetailsDrawer";
 import { OrganizationsPanel } from "./OrganizationsPanel";
 import { AnalyticsPanel } from "./AnalyticsPanel";
+import { QuotaSettingsPanel } from "./QuotaSettingsPanel";
 
 export function UserQuotaDashboardClient() {
-  const [activeTab, setActiveTab] = useState<"users" | "organizations" | "analytics">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "organizations" | "analytics" | "settings">("users");
 
   // Connection State
   const [isOnline, setIsOnline] = useState(true);
@@ -477,6 +478,14 @@ export function UserQuotaDashboardClient() {
         >
           Aggregated Analytics
         </button>
+        <button
+          onClick={() => setActiveTab("settings")}
+          className={`pb-3 font-bold text-sm transition-colors border-b-2 leading-none ${
+            activeTab === "settings" ? "border-purple-500 text-purple-400" : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Quota Settings
+        </button>
         
         {/* Seed Helper for dev checks */}
         {process.env.NODE_ENV === "development" && (
@@ -902,6 +911,10 @@ export function UserQuotaDashboardClient() {
 
       {activeTab === "analytics" && (
         <AnalyticsPanel />
+      )}
+
+      {activeTab === "settings" && (
+        <QuotaSettingsPanel />
       )}
 
       {/* SINGLE USER DETAILS DRAWER */}

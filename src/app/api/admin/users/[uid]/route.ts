@@ -242,6 +242,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ uid: st
         }
       }
 
+      if (cleanedUpdates.subscriptionTier !== undefined) {
+        cleanedUpdates.tier = cleanedUpdates.subscriptionTier;
+      }
+
       cleanedUpdates.updatedAt = FieldValue.serverTimestamp();
       cleanedUpdates.version = currentVersion + 1;
       cleanedUpdates.lastUpdatedBy = user.email || user.uid;

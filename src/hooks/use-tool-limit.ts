@@ -1,95 +1,41 @@
-import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/context/auth-context";
-import { checkGlobalUsage, incrementGlobalUsage } from "@/services/global-usage.service";
+import { useCallback, useMemo } from "react";
+import { useQuota } from "@/lib/quota/quota-hooks";
 import { ToolLimitStatus } from "@/types/pdf";
-import { getAnonymousId } from "@/utils/anonymous-id";
 
 export function useToolLimit() {
-  const { user, loading: authLoading } = useAuth();
-  const [limitStatus, setLimitStatus] = useState<ToolLimitStatus>({
-    count: 0,
-    max: 3,
-    isLimited: false,
-    loading: true,
-    tier: "free",
-    resetAt: null,
-  });
+  const { 
+    status, 
+    loading: quotaLoading, 
+    refresh, 
+    checkQuota, 
+    consumeUsage 
+  } = useQuota();
 
-  const refresh = useCallback(async () => {
-    const identifier = user ? user.uid : getAnonymousId();
-    if (!identifier) {
-      setLimitStatus((prev) => ({ ...prev, loading: false }));
-      return;
-    }
-
-    setLimitStatus((prev) => ({ ...prev, loading: true }));
-    try {
-      const status = await checkGlobalUsage(identifier);
-      setLimitStatus(status);
-    } catch (err) {
-      console.error("Error refreshing usage limits:", err);
-      setLimitStatus((prev) => ({ ...prev, loading: false }));
-    }
-  }, [user]);
-
-  useEffect(() => {
-    let active = true;
-
-    const initLimit = async () => {
-      if (authLoading) return;
-
-      const identifier = user ? user.uid : getAnonymousId();
-      if (!identifier) {
-        if (active) {
-          setLimitStatus((prev) => ({ ...prev, loading: false }));
-        }
-        return;
-      }
-
-      if (active) {
-        setLimitStatus((prev) => ({ ...prev, loading: true }));
-      }
-      
-      try {
-        const status = await checkGlobalUsage(identifier);
-        if (active) {
-          setLimitStatus(status);
-        }
-      } catch (err) {
-        console.error("Error loading usage limits:", err);
-        if (active) {
-          setLimitStatus((prev) => ({ ...prev, loading: false }));
-        }
-      }
+  // Map new multi-resource balances map to the legacy single-counter structure
+  const limitStatus = useMemo((): ToolLimitStatus => {
+    const dailyBal = status.balances.daily_uses || { used: 0, limit: 5, unlimited: false, resetAt: null };
+    const isUnlimited = dailyBal.unlimited || dailyBal.limit === "unlimited";
+    
+    return {
+      count: dailyBal.used,
+      max: isUnlimited ? 99999 : Number(dailyBal.limit),
+      isLimited: isUnlimited ? false : dailyBal.used >= Number(dailyBal.limit),
+      loading: quotaLoading,
+      tier: (status.tier === "pro" || status.tier === "enterprise") ? status.tier : "free",
+      resetAt: dailyBal.resetAt ? new Date(dailyBal.resetAt) : null,
     };
-
-    initLimit();
-
-    return () => {
-      active = false;
-    };
-  }, [user, authLoading]);
+  }, [status, quotaLoading]);
 
   /**
-   * Performs a double-check on limits immediately before action runs.
-   * Returns true if within limit (allowed), false if limit exceeded (blocked).
+   * Legacy checkLimit wrapper
    */
   const checkLimitBeforeAction = useCallback(async (): Promise<boolean> => {
-    const identifier = user ? user.uid : getAnonymousId();
-    if (!identifier) return false;
-    
-    try {
-      const status = await checkGlobalUsage(identifier);
-      setLimitStatus(status);
-      return !status.isLimited;
-    } catch (error) {
-      console.error("Limit check before action failed:", error);
-      return false;
-    }
-  }, [user]);
+    // Default to a daily uses check
+    return await checkQuota("daily-uses-legacy");
+  }, [checkQuota]);
 
   /**
-   * Logs a tool action usage event and increments usage.
+   * Legacy recordUsage wrapper
    */
   const recordUsageEvent = useCallback(
     async (
@@ -97,25 +43,17 @@ export function useToolLimit() {
       status: "success" | "failed",
       errorMessage?: string | null
     ) => {
-      const identifier = user ? user.uid : getAnonymousId();
-      if (!identifier) return;
-      
-      try {
-        await incrementGlobalUsage(identifier, toolId, status, errorMessage);
-        await refresh(); // Refresh local counts after logging
-      } catch (error) {
-        console.error("Failed to record usage event hook:", error);
-      }
+      // Map to new consumeUsage
+      return await consumeUsage(toolId, status === "success", 0);
     },
-    [user, refresh]
+    [consumeUsage]
   );
 
   return {
     limitStatus,
-    loading: authLoading || limitStatus.loading,
+    loading: quotaLoading || limitStatus.loading,
     refresh,
     checkLimit: checkLimitBeforeAction,
     recordUsage: recordUsageEvent,
   };
 }
-

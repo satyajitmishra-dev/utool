@@ -25,7 +25,7 @@ const navigation = [
   { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { name: "All Tools", href: "/tools", icon: Wrench },
   { name: "Billing & Plans", href: "/billing", icon: CreditCard },
-  { name: "Usage History", href: "/history", icon: History },
+  { name: "Usage & Limits", href: "/usage", icon: History },
   { name: "Profile", href: "/dashboard/profile", icon: User },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];

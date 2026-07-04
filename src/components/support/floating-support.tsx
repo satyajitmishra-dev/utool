@@ -6,10 +6,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Modal } from "@/components/ui/modal";
 import { SupportForm } from "@/components/support/support-form";
 import { ReviewForm } from "@/components/support/review-form";
+import { usePathname } from "next/navigation";
 
 export function FloatingSupport() {
+  const pathname = usePathname();
+
   const [isExpanded, setIsExpanded] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
+
+  // Disable floating support widget inside the admin panel
+  if (pathname && pathname.startsWith("/admin")) {
+    return null;
+  }
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [activeToolSlug, setActiveToolSlug] = useState("");
   const [initialReviewRating, setInitialReviewRating] = useState<number>(0);

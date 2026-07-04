@@ -10,6 +10,8 @@ import { AdSlot } from "@/components/ads/AdSlot";
 import { Toaster } from "sonner";
 import Script from "next/script";
 import { FloatingSupport } from "@/components/support/floating-support";
+import { QuotaProvider } from "@/lib/quota/quota-hooks";
+import { QuotaModal } from "@/components/quota/QuotaModal";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -80,22 +82,25 @@ export default function RootLayout({
         )}
         <ThemeProvider>
           <AuthProvider>
-            <ProProvider>
-              <AdProvider>
-                {children}
-                <AdSlot placement="bottom-mobile" />
-              </AdProvider>
-              <FloatingSupport />
-              <Toaster
-                position="top-center"
-                richColors
-                closeButton
-                expand
-                toastOptions={{
-                  className: "!bg-card !text-card-foreground !border-border",
-                }}
-              />
-            </ProProvider>
+            <QuotaProvider>
+              <ProProvider>
+                <AdProvider>
+                  {children}
+                  <AdSlot placement="bottom-mobile" />
+                </AdProvider>
+                <FloatingSupport />
+                <QuotaModal />
+                <Toaster
+                  position="top-center"
+                  richColors
+                  closeButton
+                  expand
+                  toastOptions={{
+                    className: "!bg-card !text-card-foreground !border-border",
+                  }}
+                />
+              </ProProvider>
+            </QuotaProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
