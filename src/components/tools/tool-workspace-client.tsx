@@ -52,7 +52,15 @@ const QRGeneratorPage = dynamic(() => import("@/app/(tools)/qr-generator/page"),
 const URLShortenerPage = dynamic(() => import("@/app/(tools)/url-shortener/page"), { ssr: false });
 const ResumeBuilderPage = dynamic(() => import("@/app/(tools)/resume-builder/page"), { ssr: false });
 const WebPConverterPage = dynamic(() => import("@/app/(tools)/image-tools/webp-converter/page"), { ssr: false });
-const ToolExecutionClient = dynamic(() => import("@/components/tools/tool-execution-client"), { ssr: false });
+const DeveloperWorkspace = dynamic(
+  () => import("@/components/developer/Workspace").then((mod) => mod.DeveloperWorkspace),
+  { ssr: false }
+);
+const ToolExecutionClient = dynamic(
+  () => import("@/components/tools/tool-execution-client"),
+  { ssr: false }
+);
+
 const AIWorkspace = dynamic(
   () => import("@/components/tools/shared/ai/AIWorkspace").then((mod) => mod.AIWorkspace),
   { ssr: false }
@@ -420,6 +428,24 @@ export function ToolWorkspaceClient({ slug }: { slug: string }) {
     case "pptx-to-pdf":
     case "pdf-to-pptx":
       return <DocumentConverterTool initialTool={slug} />;
+    case "base64-image-encoder":
+    case "checksum-calculator":
+    case "color-picker":
+    case "cron-builder":
+    case "cron-parser":
+    case "dns-lookup":
+    case "html-formatter":
+    case "ip-lookup":
+    case "subnet-calculator":
+    case "js-beautifier":
+    case "json-compare":
+    case "json-to-xml":
+    case "json-to-yaml":
+    case "json-validator":
+    case "jwt-decoder":
+    case "jwt-generator":
+    case "sql-formatter":
+      return <DeveloperWorkspace activeTool={slug} />;
     default:
       return <div className="text-center py-10 text-muted-foreground text-xs font-semibold">Workspace not configured for this slug.</div>;
   }

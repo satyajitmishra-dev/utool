@@ -2327,6 +2327,13 @@ const DYNAMIC_TOOL_BASES: Array<{
   { id: "dns-lookup", slug: "dns-lookup", name: "DNS Lookup Utility", description: "Perform A, AAAA, MX, TXT and CNAME lookups in browser.", primaryTag: "Developer", category: "Developer", iconTag: "Globe" },
   { id: "port-scanner", slug: "port-scanner", name: "Online Port Scanner", description: "Scan common TCP ports of targets to test firewall rules.", primaryTag: "Developer", category: "Developer", iconTag: "Activity" },
   { id: "subnet-calculator", slug: "subnet-calculator", name: "IP Subnet Calculator", description: "Calculate subnet masks, CIDR network ranges, and host limits.", primaryTag: "Developer", category: "Developer", iconTag: "Terminal" },
+  { id: "base64-image-encoder", slug: "base64-image-encoder", name: "Base64 Image Encoder", description: "Convert images to Base64 data URIs locally.", primaryTag: "Developer", category: "Developer", iconTag: "Image" },
+  { id: "json-compare", slug: "json-compare", name: "JSON Compare & Diff", description: "Compare two JSON payloads side-by-side with difference highlights.", primaryTag: "Developer", category: "Developer", iconTag: "FileCode" },
+  { id: "json-to-xml", slug: "json-to-xml", name: "JSON to XML Converter", description: "Convert JSON structure data into formatted XML markup.", primaryTag: "Developer", category: "Developer", iconTag: "FileCode" },
+  { id: "json-to-yaml", slug: "json-to-yaml", name: "JSON to YAML Converter", description: "Convert JSON strings into clean YAML data models.", primaryTag: "Developer", category: "Developer", iconTag: "FileCode" },
+  { id: "json-validator", slug: "json-validator", name: "JSON Validator & Parser", description: "Validate JSON syntax and inspect structure with tree views.", primaryTag: "Developer", category: "Developer", iconTag: "CheckSquare" },
+  { id: "jwt-decoder", slug: "jwt-decoder", name: "JWT Decoder", description: "Decode and inspect JWT header parameters and claims payload.", primaryTag: "Developer", category: "Developer", iconTag: "Lock" },
+  { id: "jwt-generator", slug: "jwt-generator", name: "JWT Token Generator", description: "Generate custom JWT tokens with signature keys and claims.", primaryTag: "Developer", category: "Developer", iconTag: "Lock" },
 
   // AI Productivity
   { id: "cover-letter-generator", slug: "cover-letter-generator", name: "Cover Letter Generator", description: "Generate custom, highly persuasive cover letters in seconds.", primaryTag: "AI", category: "AI", iconTag: "Sparkles" },
@@ -2515,7 +2522,11 @@ export const FUNCTIONAL_SLUGS = new Set([
   "password-strength", "jwt-parser", "html-escape", "html-unescape", "hash-sha512", "bcrypt-generator",
   "essay-writer", "paragraph-writer", "grammar-checker", "text-simplifier", "cover-letter",
   "code-generator", "code-explainer", "pdf-summarizer", "image-ocr", "meeting-notes",
-  "speech-to-text", "text-to-speech", "prompt-generator"
+  "speech-to-text", "text-to-speech", "prompt-generator",
+  "base64-image-encoder", "checksum-calculator", "color-picker", "cron-builder", "cron-parser",
+  "dns-lookup", "html-formatter", "ip-lookup", "subnet-calculator", "js-beautifier",
+  "json-compare", "json-to-xml", "json-to-yaml", "json-validator", "jwt-decoder",
+  "jwt-generator", "sql-formatter"
 ]);
 
 export function getDefaultToolStatus(tool: RegistryTool): Partial<RegistryTool> {
