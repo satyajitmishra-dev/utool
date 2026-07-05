@@ -27,29 +27,37 @@ export interface IpLookupResult {
 
 export async function lookupDns(domain: string, recordType: string = "A"): Promise<DnsRecordResult> {
   const start = Date.now();
-  const response = await fetch(`/api/developer/dns?domain=${encodeURIComponent(domain)}&type=${encodeURIComponent(recordType)}`);
-  
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(errorText || "DNS lookup request failed on server.");
+  try {
+    const response = await fetch(`/api/developer/dns?domain=${encodeURIComponent(domain)}&type=${encodeURIComponent(recordType)}`);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || "DNS lookup request failed on server.");
+    }
+    
+    const data = await response.json();
+    return {
+      type: recordType,
+      records: data.records,
+      ttl: data.ttl,
+      timeMs: Date.now() - start
+    };
+  } catch (err: any) {
+    throw new Error(err.message || "Failed to contact DNS lookup API. Check network connectivity.");
   }
-  
-  const data = await response.json();
-  return {
-    type: recordType,
-    records: data.records,
-    ttl: data.ttl,
-    timeMs: Date.now() - start
-  };
 }
 
 export async function lookupIp(ipAddress: string): Promise<IpLookupResult> {
-  const response = await fetch(`/api/developer/ip?ip=${encodeURIComponent(ipAddress)}`);
-  
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(errorText || "IP geolocation lookup request failed on server.");
+  try {
+    const response = await fetch(`/api/developer/ip?ip=${encodeURIComponent(ipAddress)}`);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || "IP geolocation lookup request failed on server.");
+    }
+    
+    return await response.json();
+  } catch (err: any) {
+    throw new Error(err.message || "Failed to contact IP lookup API. Check network connectivity.");
   }
-  
-  return await response.json();
 }

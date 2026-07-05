@@ -1,6 +1,6 @@
 // src/lib/developer/converter.ts
 
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 
 // --- JSON to XML Converter ---
 export function jsonToXml(

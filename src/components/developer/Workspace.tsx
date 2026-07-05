@@ -144,8 +144,8 @@ export function DeveloperWorkspace({ activeTool }: DeveloperWorkspaceProps) {
       return;
     }
 
-    if (activeTool === "base64-image-encoder" && typeof currentInput === "string" && !currentInput.startsWith("data:")) {
-      // Image editor snaps photo or Snaps upload, skip if empty string
+    if (activeTool === "base64-image-encoder" && typeof currentInput === "string" && currentInput && !currentInput.startsWith("data:")) {
+      // Image editor snaps photo or Snaps upload, skip if non-empty string that is not a Data URI
       return;
     }
 
@@ -200,8 +200,21 @@ export function DeveloperWorkspace({ activeTool }: DeveloperWorkspaceProps) {
     setOptions((prev) => ({ ...prev, [key]: val }));
   };
 
-  // File hashing worker logic
+  // File select logic
   const handleFileSelect = (file: File) => {
+    if (config.supportedInput === "image") {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const base64 = e.target?.result as string;
+        handleInputChange(base64);
+        setOutputVal(base64);
+        setTimeMs(1);
+        setErrorVal(undefined);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
     setSelectedFile(file);
     setFileProgress(0);
     setStack(initStack(`File: ${file.name} (${file.size} bytes)`));
