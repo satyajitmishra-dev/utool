@@ -84,6 +84,9 @@ export function ExperienceActions({ actions, onRetry, errorCode, state }: Experi
       case "report-broken":
         toast.success("Broken link reported. Thank you for making UTool better!");
         break;
+      case "switch-model":
+        toast.info("AI Model selection panel is open. Select your preferred engine in the settings.");
+        break;
       default:
         break;
     }

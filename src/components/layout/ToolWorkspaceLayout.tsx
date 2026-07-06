@@ -25,6 +25,13 @@ import { AdSlot } from "@/components/ads/AdSlot";
 import { FaqAccordion } from "@/components/ui/faq-accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useExperience } from "@/context/ExperienceContext";
+import { SkeletonTool } from "@/components/ui/skeleton";
+import { ExperienceProgressPipeline } from "@/components/system/ExperienceProgressPipeline";
+import { ExperienceSuccess } from "@/components/system/ExperienceSuccess";
+import { ExperienceErrorView } from "@/components/system/ExperienceErrorView";
+import { EmptyState } from "@/components/ui/empty-state";
+import { toast } from "sonner";
 
 interface ToolWorkspaceLayoutProps {
   tool: RegistryTool;
@@ -41,6 +48,42 @@ export function ToolWorkspaceLayout({
   rightSidebar,
   allTools = []
 }: ToolWorkspaceLayoutProps) {
+  const { state, dismiss, emptyConfig, hasDraft, restoreDraft, discardDraft, language } = useExperience();
+
+  // Check and restore draft session references
+  useEffect(() => {
+    if (hasDraft(tool.slug)) {
+      toast.message(
+        language === "en" ? "Restore previous session?" : "هل تريد استعادة الجلسة السابقة؟",
+        {
+          description: language === "en"
+            ? "We found unfinished text or files for this tool."
+            : "لقد وجدنا نصاً أو ملفات غير مكتملة لهذه الأداة.",
+          action: {
+            label: language === "en" ? "Restore" : "استعادة",
+            onClick: () => {
+              const restoredData = restoreDraft(tool.slug);
+              if (restoredData) {
+                // Dispatch custom event that specific tools can listen to
+                const event = new CustomEvent(`utool_restore_${tool.slug}`, { detail: restoredData });
+                window.dispatchEvent(event);
+                toast.success(language === "en" ? "Session restored!" : "تم استعادة الجلسة!");
+              }
+            },
+          },
+          cancel: {
+            label: language === "en" ? "Discard" : "تجاهل",
+            onClick: () => {
+              discardDraft(tool.slug);
+              toast.info(language === "en" ? "Session discarded." : "تم تجاهل الجلسة.");
+            },
+          },
+          duration: 10000,
+        }
+      );
+    }
+  }, [tool.slug]);
+
   // Left Sidebar state (resizable & collapsible)
   const [isLeftCollapsed, setIsLeftCollapsed] = useState(false);
   const [leftWidth, setLeftWidth] = useState(300);
@@ -220,8 +263,26 @@ export function ToolWorkspaceLayout({
             >
               <section className="border border-border rounded-3xl bg-card/40 p-5 md:p-8 shadow-xs relative overflow-hidden backdrop-blur-xs flex-1">
                 <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-purple-500 to-indigo-500" />
-                <div className="w-full h-full flex flex-col">
-                  {children}
+                <div className="w-full h-full flex flex-col justify-center">
+                  {state === "loading" ? (
+                    <SkeletonTool type={(tool as any).skeletonType || "tool"} />
+                  ) : state === "processing" ? (
+                    <ExperienceProgressPipeline />
+                  ) : state === "success" ? (
+                    <ExperienceSuccess tool={tool} onReset={dismiss} />
+                  ) : (state === "error" || state === "timeout") ? (
+                    <ExperienceErrorView />
+                  ) : state === "empty" && emptyConfig ? (
+                    <EmptyState
+                      preset={emptyConfig.preset}
+                      title={emptyConfig.title}
+                      description={emptyConfig.description}
+                      action={emptyConfig.action}
+                      sampleFiles={emptyConfig.sampleFiles}
+                    />
+                  ) : (
+                    children
+                  )}
                 </div>
               </section>
             </div>

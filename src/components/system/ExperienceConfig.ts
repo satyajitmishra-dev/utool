@@ -1,3 +1,5 @@
+// src/components/system/ExperienceConfig.ts
+
 export type ExperienceState =
   | "404"
   | "offline"
@@ -12,7 +14,16 @@ export type ExperienceState =
   | "file-too-large"
   | "corrupted-file"
   | "browser-unsupported"
-  | "coming-soon";
+  | "coming-soon"
+  // New Smart Categories
+  | "401"
+  | "502-503-504"
+  | "timeout"
+  | "api-failure"
+  | "ai-failure"
+  | "conversion-failed"
+  | "unsupported-file"
+  | "success";
 
 export interface ExperienceAction {
   label: string;
@@ -28,7 +39,8 @@ export interface ExperienceAction {
     | "system-status"
     | "support"
     | "diagnostics"
-    | "report-broken";
+    | "report-broken"
+    | "switch-model";
   variant?: "primary" | "secondary" | "danger" | "ghost";
 }
 
@@ -71,9 +83,9 @@ export interface StateConfig {
 export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   "404": {
     state: "404",
-    title: "This page doesn\u2019t exist",
-    subtitle: "Error 404 \u2014 Page Not Found",
-    description: "The link you followed may be broken, the page may have been removed, or you might have typed the URL incorrectly. Don\u2019t worry \u2014 use the search below to find the tool you need, play our mini-game while you\u2019re here, or explore our most popular utilities.",
+    title: "This page doesn’t exist",
+    subtitle: "Error 404 — Page Not Found",
+    description: "The link you followed may be broken, the page may have been removed, or you might have typed the URL incorrectly.",
     illustrationVariant: "glitch-portal",
     gradientVariant: "purple",
     noIndex: true,
@@ -100,8 +112,8 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   "offline": {
     state: "offline",
     title: "You are offline",
-    subtitle: "But many UTool features still work.",
-    description: "Your local files can still be processed. We've queued your pending actions and will resume once you reconnect.",
+    subtitle: "Offline Mode Active",
+    description: "Your local files can still be processed. We will auto-reconnect once your signal returns.",
     illustrationVariant: "unplugged-robot",
     gradientVariant: "cool",
     noIndex: true,
@@ -122,9 +134,9 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   },
   "slow-network": {
     state: "slow-network",
-    title: "Taking a bit longer...",
-    subtitle: "Your network connection is very slow.",
-    description: "We detected high latency. You can pause or cancel your current upload, browse other tools, or read some fun tips while we optimize.",
+    title: "Connection is slow",
+    subtitle: "Low Latency Detected",
+    description: "Your upload or API call is taking longer. You can pause, cancel, or stay here.",
     illustrationVariant: "slow-connection",
     gradientVariant: "warning",
     noIndex: true,
@@ -136,15 +148,15 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
       showRetry: true,
     },
     actions: [
-      { label: "Pause Upload", actionType: "retry", variant: "primary" },
+      { label: "Pause Process", actionType: "retry", variant: "primary" },
       { label: "Browse Tools", actionType: "home", variant: "secondary" },
     ],
   },
   "loading": {
     state: "loading",
-    title: "Preparing your workspace",
-    subtitle: "Building something beautiful...",
-    description: "Initializing client-side WebAssembly sandboxes. Your data remains 100% private and processed on-device.",
+    title: "Preparing workspace",
+    subtitle: "Initializing client-side WebAssembly",
+    description: "Loading offline buffers. Your files are processed securely inside your web browser.",
     illustrationVariant: "loading-gears",
     gradientVariant: "indigo",
     noIndex: true,
@@ -158,8 +170,8 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   "maintenance": {
     state: "maintenance",
     title: "Workspace Tuning",
-    subtitle: "We'll be right back.",
-    description: "UTool is undergoing scheduled optimizations to improve server-side routing and client-side builds. Check back shortly!",
+    subtitle: "Scheduled Maintenance",
+    description: "We are optimizing servers. UTool will be back in action shortly.",
     illustrationVariant: "maintenance-robot",
     gradientVariant: "warning",
     noIndex: false,
@@ -169,7 +181,7 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
       showFeedback: true,
     },
     extraConfig: {
-      countdownSeconds: 1800, // 30 mins default
+      countdownSeconds: 1800,
     },
     actions: [
       { label: "Notify Me", actionType: "notify-me", variant: "primary" },
@@ -179,8 +191,8 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   "500": {
     state: "500",
     title: "Something went wrong",
-    subtitle: "Internal Workspace Glitch",
-    description: "An unexpected error occurred. Diagnostics logs have been logged, and our engineering team has been auto-notified.",
+    subtitle: "Internal System Glitch",
+    description: "An unexpected exception occurred. Diagnostics logs have been recorded for developers.",
     illustrationVariant: "broken-robot",
     gradientVariant: "error",
     noIndex: true,
@@ -190,7 +202,7 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
       showFeedback: true,
     },
     extraConfig: {
-      errorCode: "ERR_INTERNAL_500_VX",
+      errorCode: "ERR_INTERNAL_500",
     },
     actions: [
       { label: "Try Again", actionType: "retry", variant: "primary" },
@@ -202,7 +214,7 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
     state: "403",
     title: "Permission Denied",
     subtitle: "Exclusive Tool",
-    description: "This advanced utility requires a UTool Pro subscription or specific administration permissions. Upgrade today to unlock unlimited offline processing.",
+    description: "This advanced utility requires specific admin permissions or a UTool Pro subscription.",
     illustrationVariant: "locked-gate",
     gradientVariant: "purple",
     features: {
@@ -219,7 +231,7 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
     state: "session-expired",
     title: "Session Expired",
     subtitle: "Security Checkpoint",
-    description: "For your security, your local workspace session has timed out. Sign back in to restore your draft files and continue working.",
+    description: "Your session has timed out. Please sign in again to restore your draft files.",
     illustrationVariant: "expired-hourglass",
     gradientVariant: "indigo",
     noIndex: true,
@@ -236,7 +248,7 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
     state: "rate-limited",
     title: "Taking a breather...",
     subtitle: "Rate Limit Exceeded",
-    description: "You've initiated too many requests in a short period. Please wait a moment while UTool cools down to maintain stability.",
+    description: "Too many actions in a short period. Please wait a moment while the platform cools down.",
     illustrationVariant: "cool-down-robot",
     gradientVariant: "warning",
     noIndex: true,
@@ -256,8 +268,8 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   "upload-failed": {
     state: "upload-failed",
     title: "Upload Failed",
-    subtitle: "Network Disruption or Format Error",
-    description: "We couldn't upload your document. Please verify your connection, ensure your file isn't locked, and try again.",
+    subtitle: "Transfer Disrupted",
+    description: "We couldn't read your document. Verify internet connectivity and ensure file is valid.",
     illustrationVariant: "upload-error",
     gradientVariant: "error",
     noIndex: true,
@@ -273,9 +285,9 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   },
   "file-too-large": {
     state: "file-too-large",
-    title: "File is too large",
-    subtitle: "Size limit exceeded",
-    description: "The selected file exceeds the maximum allowance for this browser-based tool. Compress your file or upgrade to handle larger files.",
+    title: "File too large",
+    subtitle: "Limit Exceeded",
+    description: "The file exceeds maximum local buffer limits. Compress the file or upgrade size bounds.",
     illustrationVariant: "giant-file",
     gradientVariant: "error",
     noIndex: true,
@@ -293,9 +305,9 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   },
   "corrupted-file": {
     state: "corrupted-file",
-    title: "File structure corrupted",
-    subtitle: "Unreadable format",
-    description: "This document appears to be corrupted, incomplete, or password-protected. Please load a valid file and try again.",
+    title: "Corrupted File",
+    subtitle: "Format Unreadable",
+    description: "This document appears incomplete or encrypted. Load a valid unencrypted file.",
     illustrationVariant: "damaged-doc",
     gradientVariant: "error",
     noIndex: true,
@@ -304,15 +316,15 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
       showTips: true,
     },
     actions: [
-      { label: "Try Another File", actionType: "back", variant: "primary" },
+      { label: "Choose Another File", actionType: "back", variant: "primary" },
       { label: "Contact Support", actionType: "support", variant: "secondary" },
     ],
   },
   "browser-unsupported": {
     state: "browser-unsupported",
-    title: "Unsupported Browser",
-    subtitle: "Modern APIs Required",
-    description: "UTool leverages modern WebAssembly, File System Access, and Web Worker APIs. Please update your browser to experience local offline speeds.",
+    title: "Browser Unsupported",
+    subtitle: "API Access Required",
+    description: "UTool requires modern WebAssembly and Web Worker APIs. Please update your browser.",
     illustrationVariant: "old-monitor",
     gradientVariant: "cool",
     features: {
@@ -329,9 +341,9 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
   },
   "coming-soon": {
     state: "coming-soon",
-    title: "Feature coming soon",
-    subtitle: "On the Roadmap",
-    description: "We are actively engineering this utility. Upvote this feature to prioritize its release, or register to be notified when it goes live!",
+    title: "Coming soon",
+    subtitle: "Roadmap Item",
+    description: "We are actively engineering this utility. Register to be notified when it releases.",
     illustrationVariant: "starry-sky",
     gradientVariant: "purple",
     features: {
@@ -341,8 +353,109 @@ export const STATE_CONFIGS: Record<ExperienceState, StateConfig> = {
     },
     actions: [
       { label: "Notify Me On Release", actionType: "notify-me", variant: "primary" },
-      { label: "Upvote Feature", actionType: "retry", variant: "secondary" },
       { label: "Go Home", actionType: "home", variant: "ghost" },
     ],
+  },
+  // New Smart Category Configs
+  "401": {
+    state: "401",
+    title: "Unauthorized Access",
+    subtitle: "Authentication Required",
+    description: "Please sign in to access this premium converter or developer workbench.",
+    illustrationVariant: "locked-gate",
+    gradientVariant: "indigo",
+    features: { showRecommendations: true },
+    actions: [
+      { label: "Sign In", actionType: "sign-in", variant: "primary" },
+      { label: "Go Home", actionType: "home", variant: "secondary" },
+    ],
+  },
+  "502-503-504": {
+    state: "502-503-504",
+    title: "Server Unavailable",
+    subtitle: "Gateway Or Service Overload",
+    description: "Our server node did not respond in time. Gpu workloads might be overloaded. Please retry.",
+    illustrationVariant: "server-firewall",
+    gradientVariant: "error",
+    features: { showRetry: true, showStatus: true, showFeedback: true },
+    actions: [
+      { label: "Try Again", actionType: "retry", variant: "primary" },
+      { label: "Go Home", actionType: "home", variant: "secondary" },
+    ],
+  },
+  "timeout": {
+    state: "timeout",
+    title: "Request Timed Out",
+    subtitle: "Timeout Limit Exceeded",
+    description: "The action took longer than the allotted client browser time window to finish.",
+    illustrationVariant: "hourglass-timeout",
+    gradientVariant: "warning",
+    features: { showRetry: true, showTips: true },
+    actions: [
+      { label: "Retry Now", actionType: "retry", variant: "primary" },
+      { label: "Go Back", actionType: "back", variant: "secondary" },
+    ],
+  },
+  "api-failure": {
+    state: "api-failure",
+    title: "API Connection Loss",
+    subtitle: "Service Down",
+    description: "We are currently unable to reach UTool backend servers. Your text input is cached safely.",
+    illustrationVariant: "api-disconnected",
+    gradientVariant: "error",
+    features: { showRetry: true, showTips: true },
+    actions: [
+      { label: "Retry API", actionType: "retry", variant: "primary" },
+      { label: "Support", actionType: "support", variant: "secondary" },
+    ],
+  },
+  "ai-failure": {
+    state: "ai-failure",
+    title: "AI Pipeline Offline",
+    subtitle: "AI Model Busy",
+    description: "The selected AI model is currently asleep or rates have been exceeded. Select another model.",
+    illustrationVariant: "ai-sleeping",
+    gradientVariant: "purple",
+    features: { showRecommendations: true, showTips: true },
+    actions: [
+      { label: "Retry Generation", actionType: "retry", variant: "primary" },
+      { label: "Change AI Model", actionType: "switch-model", variant: "secondary" },
+    ],
+  },
+  "conversion-failed": {
+    state: "conversion-failed",
+    title: "Conversion Failed",
+    subtitle: "Processing Fault",
+    description: "We encountered an error parsing the internal pages of the file.",
+    illustrationVariant: "broken-file",
+    gradientVariant: "error",
+    features: { showRecommendations: true, showFeedback: true },
+    actions: [
+      { label: "Choose Another File", actionType: "back", variant: "primary" },
+      { label: "Go Home", actionType: "home", variant: "ghost" },
+    ],
+  },
+  "unsupported-file": {
+    state: "unsupported-file",
+    title: "Unsupported File Format",
+    subtitle: "Wrong Format Loaded",
+    description: "The file extension or mime type loaded is not supported by this editor.",
+    illustrationVariant: "damaged-doc",
+    gradientVariant: "warning",
+    features: { showRecommendations: true },
+    actions: [
+      { label: "Choose Another File", actionType: "back", variant: "primary" },
+      { label: "Go Home", actionType: "home", variant: "ghost" },
+    ],
+  },
+  "success": {
+    state: "success",
+    title: "Conversion Complete!",
+    subtitle: "Successful processing",
+    description: "Files saved and fully optimized on-device.",
+    illustrationVariant: "success-check",
+    gradientVariant: "cool",
+    features: { showRecommendations: true, showFeedback: true },
+    actions: [],
   },
 };

@@ -2487,10 +2487,17 @@ export const DYNAMIC_TOOLS: RegistryTool[] = DYNAMIC_TOOL_BASES.map(generateDyna
 // Merge: static richly-authored tools + category-aware dynamic stubs + pSEO intent-variant pages
 // De-duplicate by slug so no existing tool is overwritten by a variant.
 export const TOOL_REGISTRY: RegistryTool[] = (() => {
-  const base = [...STATIC_TOOL_REGISTRY, ...DYNAMIC_TOOLS];
-  const existingSlugs = new Set(base.map(t => t.slug));
-  const variants = ALL_INTENT_VARIANTS.filter(v => !existingSlugs.has(v.slug));
-  return [...base, ...variants];
+  const rawList = [...STATIC_TOOL_REGISTRY, ...DYNAMIC_TOOLS, ...ALL_INTENT_VARIANTS];
+  const seenSlugs = new Set<string>();
+  const deDuplicated: RegistryTool[] = [];
+  
+  for (const tool of rawList) {
+    if (!seenSlugs.has(tool.slug)) {
+      seenSlugs.add(tool.slug);
+      deDuplicated.push(tool);
+    }
+  }
+  return deDuplicated;
 })();
 
 export const FUNCTIONAL_SLUGS = new Set([

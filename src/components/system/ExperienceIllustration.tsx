@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { 
   Wrench, FileText, Settings, WifiOff, ShieldAlert, KeyRound, 
   Hourglass, Flame, FileWarning, HelpCircle, Laptop2, Sparkles, 
-  Compass, AlertTriangle
+  Compass, AlertTriangle, CheckCircle2
 } from "lucide-react";
 import { FloatItem, ParallaxItem } from "./ExperienceAnimation";
 
@@ -517,6 +517,166 @@ export function ExperienceIllustration({ variant, className }: ExperienceIllustr
           >
             <Compass size={56} className="text-white animate-spin-slow" />
           </motion.div>
+        </div>
+      );
+
+    case "ai-sleeping":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <div className="relative">
+            {renderRobotFace("sleepy")}
+            {/* Animated Zzz floating tags */}
+            <motion.span
+              animate={{ y: [-20, -60], x: [0, 15], opacity: [0, 1, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeOut" }}
+              className="absolute -top-8 -right-4 font-black font-mono text-amber-500 text-lg"
+            >
+              Z
+            </motion.span>
+            <motion.span
+              animate={{ y: [-20, -50], x: [0, -10], opacity: [0, 1, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeOut", delay: 1 }}
+              className="absolute -top-6 -right-8 font-black font-mono text-amber-500 text-sm"
+            >
+              z
+            </motion.span>
+            <motion.span
+              animate={{ y: [-20, -40], x: [0, 5], opacity: [0, 1, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeOut", delay: 2 }}
+              className="absolute -top-4 -right-10 font-black font-mono text-amber-500 text-xs"
+            >
+              z
+            </motion.span>
+          </div>
+        </div>
+      );
+
+    case "api-disconnected":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <div className="relative flex items-center justify-center gap-6">
+            {/* Left wire plug */}
+            <motion.div
+              animate={{ x: [-10, -5, -10] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className="w-16 h-10 bg-slate-800 dark:bg-slate-700 rounded-lg flex items-center justify-end px-3 border border-border"
+            >
+              <div className="w-4 h-2 bg-slate-500 rounded-l" />
+            </motion.div>
+            {/* Center flash sparks */}
+            <motion.div
+              animate={{ scale: [0.8, 1.2, 0.8], opacity: [0.5, 1, 0.5] }}
+              transition={{ duration: 1.5, repeat: Infinity }}
+              className="w-6 h-6 rounded-full bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center text-yellow-500 text-xs font-black"
+            >
+              ⚡
+            </motion.div>
+            {/* Right wire socket */}
+            <motion.div
+              animate={{ x: [10, 5, 10] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className="w-16 h-10 bg-slate-800 dark:bg-slate-700 rounded-lg flex items-center justify-start px-3 border border-border"
+            >
+              <div className="w-4 h-2 bg-slate-500 rounded-r" />
+            </motion.div>
+          </div>
+        </div>
+      );
+
+    case "hourglass-timeout":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <motion.div
+            animate={{ rotate: [0, 180, 180, 360] }}
+            transition={{ duration: 5, repeat: Infinity, repeatDelay: 1.5, ease: "easeInOut" }}
+            className="w-36 h-36 bg-linear-to-br from-amber-500 to-yellow-600 rounded-full flex items-center justify-center shadow-xl border-4 border-card"
+          >
+            <Hourglass size={56} className="text-white" />
+          </motion.div>
+        </div>
+      );
+
+    case "broken-file":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <div className="relative w-36 h-40 bg-card rounded-2xl border border-red-500/30 shadow-lg flex flex-col items-center justify-center p-4">
+            <FileWarning size={48} className="text-red-500 mb-2 animate-bounce" />
+            {/* Tear cuts visual */}
+            <div className="absolute inset-x-0 top-1/2 h-0.5 bg-background border-t border-dashed border-red-500/40" />
+            <span className="text-[9px] font-mono text-red-500 uppercase tracking-widest bg-red-500/10 px-2.5 py-0.5 rounded">
+              FILE ERROR
+            </span>
+          </div>
+        </div>
+      );
+
+    case "unauthorized-lock":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <div className="relative">
+            <motion.div
+              animate={{ scale: [1, 1.05, 1] }}
+              transition={{ duration: 3, repeat: Infinity }}
+              className="w-36 h-36 bg-linear-to-br from-indigo-600 to-purple-700 rounded-full flex items-center justify-center shadow-2xl border-4 border-card"
+            >
+              <KeyRound size={56} className="text-white animate-pulse" />
+            </motion.div>
+            <motion.div
+              animate={{ rotate: -360 }}
+              transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+              className="absolute -inset-2 rounded-full border-2 border-dashed border-indigo-500/20"
+            />
+          </div>
+        </div>
+      );
+
+    case "server-firewall":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <div className="relative w-48 h-36 bg-slate-800 dark:bg-slate-700 rounded-2xl border border-border shadow-xl p-4 flex flex-col justify-between">
+            <div className="flex justify-between items-center pb-2 border-b border-border/40">
+              <span className="text-[9px] font-mono text-muted-foreground uppercase">Server Nodes</span>
+              <div className="flex gap-1">
+                <div className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                <div className="w-2 h-2 rounded-full bg-red-500" />
+              </div>
+            </div>
+            {/* Cabinet mock layout */}
+            <div className="space-y-2 flex-1 pt-3">
+              <div className="h-2 bg-slate-900 rounded flex items-center px-1"><div className="w-1.5 h-1.5 rounded-full bg-yellow-500" /></div>
+              <div className="h-2 bg-slate-900 rounded flex items-center px-1"><div className="w-1.5 h-1.5 rounded-full bg-slate-600" /></div>
+              <div className="h-2 bg-slate-900 rounded flex items-center px-1"><div className="w-1.5 h-1.5 rounded-full bg-slate-600" /></div>
+            </div>
+            {/* Blocking shield */}
+            <motion.div
+              animate={{ y: [0, -5, 0] }}
+              transition={{ duration: 2.5, repeat: Infinity }}
+              className="absolute -bottom-4 -right-4 bg-indigo-500 text-white p-2.5 rounded-xl shadow-lg border border-indigo-400"
+            >
+              <ShieldAlert size={20} />
+            </motion.div>
+          </div>
+        </div>
+      );
+
+    case "success-check":
+      return (
+        <div className={`relative flex flex-col items-center justify-center min-h-[280px] w-full ${className}`}>
+          <div className="relative">
+            <motion.div
+              animate={{ scale: [1, 1.08, 1] }}
+              transition={{ duration: 2.5, repeat: Infinity }}
+              className="w-36 h-36 bg-linear-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center shadow-2xl border-4 border-card"
+            >
+              <CheckCircle2 size={64} className="text-white" />
+            </motion.div>
+            {/* Outer orbits */}
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
+              className="absolute -inset-4 rounded-full border border-dashed border-emerald-500/20"
+            />
+          </div>
         </div>
       );
 

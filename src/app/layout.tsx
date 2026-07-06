@@ -13,6 +13,7 @@ import { FloatingSupport } from "@/components/support/floating-support";
 import { QuotaProvider } from "@/lib/quota/quota-hooks";
 import { QuotaModal } from "@/components/quota/QuotaModal";
 import { Analytics } from "@vercel/analytics/next";
+import { ExperienceProvider } from "@/context/ExperienceContext";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -82,28 +83,30 @@ export default function RootLayout({
           />
         )}
         <ThemeProvider>
-          <AuthProvider>
-            <QuotaProvider>
-              <ProProvider>
-                <AdProvider>
-                  {children}
-                  <AdSlot placement="bottom-mobile" />
-                </AdProvider>
-                <FloatingSupport />
-                <QuotaModal />
-                <Toaster
-                  position="top-center"
-                  richColors
-                  closeButton
-                  expand
-                  toastOptions={{
-                    className: "!bg-card !text-card-foreground !border-border",
-                  }}
-                />
-                <Analytics />
-              </ProProvider>
-            </QuotaProvider>
-          </AuthProvider>
+          <ExperienceProvider>
+            <AuthProvider>
+              <QuotaProvider>
+                <ProProvider>
+                  <AdProvider>
+                    {children}
+                    <AdSlot placement="bottom-mobile" />
+                  </AdProvider>
+                  <FloatingSupport />
+                  <QuotaModal />
+                  <Toaster
+                    position="top-center"
+                    richColors
+                    closeButton
+                    expand
+                    toastOptions={{
+                      className: "!bg-card !text-card-foreground !border-border",
+                    }}
+                  />
+                  <Analytics />
+                </ProProvider>
+              </QuotaProvider>
+            </AuthProvider>
+          </ExperienceProvider>
         </ThemeProvider>
       </body>
     </html>
