@@ -14,6 +14,7 @@ import {
 } from "@/lib/email";
 import { SupportServerService } from "@/modules/support/server/support-service";
 import { TicketCategory, TicketPriority, UserTier, TicketStatus } from "@/modules/support/types";
+import { trackEvent } from "@/lib/observability/track-event";
 
 // Helper to check if user is an admin
 export async function isAdmin(uid: string): Promise<boolean> {
@@ -124,6 +125,14 @@ export async function submitReviewAction(prevState: any, formData: FormData) {
     // Save under reviews/ collection
     await adminDb.collection("reviews").doc(reviewId).set(reviewData);
 
+    // Track review submission event
+    await trackEvent({
+      eventName: "review_submitted",
+      userId: user?.uid || null,
+      toolId: validated.toolSlug,
+      metadata: { rating: validated.rating },
+    });
+
     revalidatePath(`/tools/${validated.toolSlug}`);
     return { success: true, message: "Thank you! Your review has been submitted." };
   } catch (error) {
@@ -132,6 +141,56 @@ export async function submitReviewAction(prevState: any, formData: FormData) {
       return { success: false, error: (error as any).errors[0].message };
     }
     return { success: false, error: "An unexpected error occurred. Please try again." };
+  }
+}
+
+export async function fetchToolReviewsAction(toolSlug: string) {
+  try {
+    if (!adminDb) return { success: true, reviews: [] };
+
+    // Query reviews for the tool
+    let docs: any[] = [];
+    try {
+      const snap = await adminDb
+        .collection("reviews")
+        .where("toolSlug", "==", toolSlug)
+        .orderBy("createdAt", "desc")
+        .limit(50)
+        .get();
+      docs = snap.docs;
+    } catch {
+      // Resilient fallback if composite index is pending
+      const fallbackSnap = await adminDb
+        .collection("reviews")
+        .where("toolSlug", "==", toolSlug)
+        .limit(50)
+        .get();
+      docs = fallbackSnap.docs;
+    }
+
+    const reviews = docs.map((doc) => {
+      const d = doc.data();
+      const date = d.createdAt?.toDate ? d.createdAt.toDate() : new Date(d.createdAt || Date.now());
+      return {
+        id: doc.id,
+        uid: d.uid || null,
+        name: d.name || "Anonymous",
+        email: d.email || "",
+        photoURL: d.photoURL || null,
+        rating: typeof d.rating === "number" ? d.rating : Number(d.rating) || 5,
+        message: d.message || "",
+        toolSlug: d.toolSlug,
+        screenshotUrl: d.screenshotUrl || null,
+        createdAt: date.toISOString(),
+      };
+    });
+
+    reviews.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    return { success: true, reviews };
+  } catch (error) {
+    console.error("[fetchToolReviewsAction Error]:", error);
+    return { success: false, error: "Failed to load reviews", reviews: [] };
   }
 }
 

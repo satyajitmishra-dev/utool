@@ -404,24 +404,15 @@ export function UserQuotaDashboardClient() {
     toast.success("CSV export downloaded successfully.");
   };
 
-  // Seed Helper
-  const triggerDatabaseSeed = async () => {
+  // Refresh Helper
+  const handleRefreshData = async () => {
     if (!isOnline) return;
-    const confirmSeed = window.confirm("Are you sure you want to seed the database? This will insert 50+ mock users and billing/usage metrics.");
-    if (!confirmSeed) return;
-
     try {
-      const res = await fetch("/api/admin/seed", { method: "POST" });
-      const data = await res.json();
-      if (data.success) {
-        toast.success(data.message);
-        fetchData();
-        fetchAnalytics();
-      } else {
-        toast.error("Seed failed: " + data.error);
-      }
+      fetchData();
+      fetchAnalytics();
+      toast.success("User management data refreshed");
     } catch (err: any) {
-      toast.error("Seeding API error: " + err.message);
+      toast.error("Refresh error: " + err.message);
     }
   };
 
@@ -487,16 +478,13 @@ export function UserQuotaDashboardClient() {
           Quota Settings
         </button>
         
-        {/* Seed Helper for dev checks */}
-        {process.env.NODE_ENV === "development" && (
-          <button
-            onClick={triggerDatabaseSeed}
-            className="ml-auto pb-3 text-xs font-semibold text-muted-foreground hover:text-purple-400 flex items-center gap-1.5 leading-none transition-colors"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Seed Mock Data
-          </button>
-        )}
+        <button
+          onClick={handleRefreshData}
+          className="ml-auto pb-3 text-xs font-semibold text-muted-foreground hover:text-purple-400 flex items-center gap-1.5 leading-none transition-colors cursor-pointer"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh Data
+        </button>
       </div>
 
       {activeTab === "users" && (

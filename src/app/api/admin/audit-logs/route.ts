@@ -17,10 +17,10 @@ export async function GET(req: NextRequest) {
     const adminEmail = url.searchParams.get("adminEmail") || "";
     const targetEmail = url.searchParams.get("targetEmail") || "";
 
-    let query: any = adminDb.collection("admin_audit_logs").orderBy("timestamp", "desc");
+    const query = adminDb.collection("admin_audit_logs").orderBy("timestamp", "desc").limit(100);
 
     const snapshot = await query.get();
-    let logs = snapshot.docs.map((doc: any) => {
+    let logs = snapshot.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const data = doc.data();
       return {
         id: doc.id,

@@ -79,12 +79,20 @@ export async function GET(req: NextRequest) {
     if (statusFilter) query = query.where("status", "==", statusFilter);
     if (tierFilter) query = query.where("subscriptionTier", "==", tierFilter);
 
-    // Apply sorting (requires indexing in Firestore, if indexing isn't done, we fall back gracefully)
-    // Firestore requires compound indexes for where + orderBy. We sort by the requested field.
-    query = query.orderBy(sortBy, sortOrder as "asc" | "desc");
+    // Apply sorting with resilient fallback if composite index is pending
+    let snapshot;
+    try {
+      query = query.orderBy(sortBy, sortOrder as "asc" | "desc").limit(300);
+      snapshot = await query.get();
+    } catch (indexErr) {
+      // Fallback: Query with filters and bounded limit, then sort in memory
+      let fallbackQuery: any = adminDb.collection("users");
+      if (roleFilter) fallbackQuery = fallbackQuery.where("role", "==", roleFilter);
+      if (statusFilter) fallbackQuery = fallbackQuery.where("status", "==", statusFilter);
+      if (tierFilter) fallbackQuery = fallbackQuery.where("subscriptionTier", "==", tierFilter);
+      snapshot = await fallbackQuery.limit(300).get();
+    }
 
-    // Fetch documents
-    const snapshot = await query.get();
     let users = snapshot.docs.map((doc: any) => {
       const data = doc.data();
       return {
@@ -93,6 +101,13 @@ export async function GET(req: NextRequest) {
         updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt || null,
         lastActiveAt: data.lastActiveAt?.toDate?.()?.toISOString() || data.lastActiveAt || null,
       };
+    });
+
+    // In-memory sort fallback
+    users.sort((a: any, b: any) => {
+      const valA = a[sortBy] ? new Date(a[sortBy]).getTime() : 0;
+      const valB = b[sortBy] ? new Date(b[sortBy]).getTime() : 0;
+      return sortOrder === "asc" ? valA - valB : valB - valA;
     });
 
     // In-memory advanced search filtering if search parameter is present (resilient prefix matching)

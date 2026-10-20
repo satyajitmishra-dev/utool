@@ -31,6 +31,7 @@ import { ExperienceProgressPipeline } from "@/components/system/ExperienceProgre
 import { ExperienceSuccess } from "@/components/system/ExperienceSuccess";
 import { ExperienceErrorView } from "@/components/system/ExperienceErrorView";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ToolReviewsSection } from "@/components/support/tool-reviews-section";
 import { toast } from "sonner";
 
 interface ToolWorkspaceLayoutProps {
@@ -426,6 +427,9 @@ export function ToolWorkspaceLayout({
               </section>
             )}
           </div>
+
+          {/* Social Proof & Tool Reviews */}
+          <ToolReviewsSection toolSlug={tool.slug} toolName={tool.name} />
         </div>
 
       </div>

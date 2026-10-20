@@ -5,6 +5,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { LanguageCode, LOCALES, LocaleTranslation } from "@/utils/locales";
+import { clientTelemetry } from "@/lib/observability/client";
 
 export type ExperienceState =
   | "idle"
@@ -350,18 +351,19 @@ export function ExperienceProvider({ children }: { children: React.ReactNode }) 
     return !!localStorage.getItem(`utool_draft_${slug}`);
   };
 
-  // Telemetry Logging Helper (Mocked for administration reports)
+  // Centralized Telemetry Logging Helper
   const logTelemetryEvent = (event: string, payload: any) => {
     if (typeof window === "undefined") return;
     try {
-      const raw = localStorage.getItem("utool_telemetry_logs") || "[]";
-      const logs = JSON.parse(raw);
-      logs.push({
-        event,
-        timestamp: new Date().toISOString(),
-        payload,
-      });
-      localStorage.setItem("utool_telemetry_logs", JSON.stringify(logs.slice(-100))); // keep last 100
+      if (event === "error-trigger") {
+        clientTelemetry.reportError({
+          category: payload.category || "INTERNAL_ERROR",
+          message: payload.code ? `Error Code: ${payload.code}` : "Experience error triggered",
+          safeDetails: payload,
+        });
+      } else {
+        clientTelemetry.trackEvent("tool_operation_completed", { event, ...payload });
+      }
     } catch {
       // ignore
     }

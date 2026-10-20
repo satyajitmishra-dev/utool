@@ -113,7 +113,7 @@ export default async function AdminSupportPage() {
       </div>
 
       {/* Main Admin Client Interface */}
-      <AdminSupportClient />
+      <AdminSupportClient initialTickets={tickets} initialReviews={reviews} />
     </div>
   );
 }

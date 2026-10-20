@@ -1,9 +1,8 @@
 import React from "react";
-import { Star, MessageSquare, ShieldCheck, HelpCircle } from "lucide-react";
+import { Star, MessageSquare, ShieldCheck } from "lucide-react";
 import { adminDb } from "@/lib/firebase-admin";
 
-
-interface Review {
+export interface Review {
   id: string;
   uid?: string;
   name: string;
@@ -13,7 +12,7 @@ interface Review {
   message: string;
   toolSlug: string;
   screenshotUrl?: string;
-  createdAt: any;
+  createdAt: Date;
 }
 
 interface ReviewListProps {
@@ -21,7 +20,6 @@ interface ReviewListProps {
   toolName: string;
 }
 
-// Simple date formatter helper to prevent external dependencies errors
 function timeAgo(date: Date): string {
   try {
     const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
@@ -36,17 +34,23 @@ function timeAgo(date: Date): string {
     interval = Math.floor(seconds / 60);
     if (interval >= 1) return `${interval}m ago`;
     return "just now";
-  } catch (e) {
+  } catch {
     return "recently";
   }
 }
 
 async function fetchReviewsForTool(toolSlug: string): Promise<Review[]> {
+  if (!adminDb) {
+    return [];
+  }
+
   try {
+    // 1. Primary Query: Try indexed query by toolSlug and createdAt
     const snapshot = await adminDb
       .collection("reviews")
       .where("toolSlug", "==", toolSlug)
       .orderBy("createdAt", "desc")
+      .limit(50)
       .get();
 
     return snapshot.docs.map((doc) => {
@@ -54,47 +58,48 @@ async function fetchReviewsForTool(toolSlug: string): Promise<Review[]> {
       return {
         id: doc.id,
         uid: data.uid,
-        name: data.name,
-        email: data.email,
+        name: data.name || "Anonymous",
+        email: data.email || "",
         photoURL: data.photoURL,
-        rating: data.rating,
-        message: data.message,
+        rating: typeof data.rating === "number" ? data.rating : Number(data.rating) || 5,
+        message: data.message || "",
         toolSlug: data.toolSlug,
         screenshotUrl: data.screenshotUrl,
-        createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
+        createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt || Date.now()),
       };
-    }) as Review[];
-  } catch (error) {
-    console.warn("Firestore reviews read failed (likely index missing), using mock reviews fallback:", error instanceof Error ? error.message : String(error));
-    return [
-      {
-        id: "mock-r1",
-        name: "Jessica Miller",
-        email: "jessica@example.com",
-        rating: 5,
-        message: "Unbelievably fast. Dropped a 40MB PNG and it converted to WebP in literally half a second. Outstanding local browser processing!",
-        toolSlug,
-        createdAt: new Date(Date.now() - 3600000 * 2)
-      },
-      {
-        id: "mock-r2",
-        name: "David K.",
-        email: "david@example.com",
-        rating: 5,
-        message: "No server uploads means I can compress confidential blueprints without violating our internal GDPR policies. A game changer for corporate tools.",
-        toolSlug,
-        createdAt: new Date(Date.now() - 3600000 * 24)
-      },
-      {
-        id: "mock-r3",
-        name: "Aris Thorne",
-        email: "aris@example.com",
-        rating: 4,
-        message: "The queue manager animations are extremely smooth. Love the keyboard search shortcuts. High quality build.",
-        toolSlug,
-        createdAt: new Date(Date.now() - 3600000 * 48)
-      }
-    ];
+    });
+  } catch (indexError) {
+    // 2. Resilient In-Memory Fallback: Query by toolSlug only and sort in Node memory
+    try {
+      const fallbackSnap = await adminDb
+        .collection("reviews")
+        .where("toolSlug", "==", toolSlug)
+        .limit(50)
+        .get();
+
+      const docs = fallbackSnap.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          uid: data.uid,
+          name: data.name || "Anonymous",
+          email: data.email || "",
+          photoURL: data.photoURL,
+          rating: typeof data.rating === "number" ? data.rating : Number(data.rating) || 5,
+          message: data.message || "",
+          toolSlug: data.toolSlug,
+          screenshotUrl: data.screenshotUrl,
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt || Date.now()),
+        };
+      });
+
+      // Sort descending by date in memory
+      docs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      return docs;
+    } catch (fallbackError) {
+      console.warn("Reviews fetch fallback failed:", fallbackError);
+      return [];
+    }
   }
 }
 
@@ -102,9 +107,9 @@ export async function ReviewList({ toolSlug, toolName }: ReviewListProps) {
   const reviews = await fetchReviewsForTool(toolSlug);
   const count = reviews.length;
 
-  // Calculate aggregates
+  // Calculate aggregates only from real reviews
   const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
-  const average = count > 0 ? parseFloat((sum / count).toFixed(1)) : 5.0;
+  const average = count > 0 ? parseFloat((sum / count).toFixed(1)) : 0;
 
   // Calculate distribution (1-5 stars)
   const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
@@ -113,21 +118,24 @@ export async function ReviewList({ toolSlug, toolName }: ReviewListProps) {
     distribution[ratingKey]++;
   });
 
-  // Generate aggregateRating JSON-LD schema for SEO
-  const seoSchema = count > 0 ? {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    "name": toolName,
-    "image": `https://utool.in/icons/${toolSlug}.png`,
-    "description": `Online client-side tool: ${toolName}`,
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": average.toString(),
-      "reviewCount": count.toString(),
-      "bestRating": "5",
-      "worstRating": "1"
-    }
-  } : null;
+  // Generate aggregateRating JSON-LD schema for SEO ONLY when real reviews exist
+  const seoSchema =
+    count > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: toolName,
+          image: `https://utool.in/icons/${toolSlug}.png`,
+          description: `Online client-side tool: ${toolName}`,
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: average.toString(),
+            reviewCount: count.toString(),
+            bestRating: "5",
+            worstRating: "1",
+          },
+        }
+      : null;
 
   return (
     <section className="space-y-6">
@@ -138,54 +146,56 @@ export async function ReviewList({ toolSlug, toolName }: ReviewListProps) {
         />
       )}
 
-      <div className="flex flex-col md:flex-row gap-8 items-start md:items-center justify-between border border-border rounded-2xl p-6 bg-card/40 backdrop-blur-xs">
-        {/* Aggregates Summary */}
-        <div className="flex items-center gap-4">
-          <div className="text-center md:text-left">
-            <div className="text-display-md font-black text-foreground leading-none">
-              {average}
+      {/* Aggregates Summary (Only shown when real reviews exist) */}
+      {count > 0 && (
+        <div className="flex flex-col md:flex-row gap-8 items-start md:items-center justify-between border border-border rounded-2xl p-6 bg-card/40 backdrop-blur-xs">
+          <div className="flex items-center gap-4">
+            <div className="text-center md:text-left">
+              <div className="text-display-md font-black text-foreground leading-none">
+                {average}
+              </div>
+              <div className="flex justify-center md:justify-start items-center gap-0.5 mt-2">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <Star
+                    key={s}
+                    className={`h-4.5 w-4.5 ${
+                      s <= Math.round(average)
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-muted-foreground/20"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground mt-2 font-medium">
+                Based on {count} {count === 1 ? "verified review" : "verified reviews"}
+              </p>
             </div>
-            <div className="flex justify-center md:justify-start items-center gap-0.5 mt-2">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <Star
-                  key={s}
-                  className={`h-4.5 w-4.5 ${
-                    s <= Math.round(average)
-                      ? "fill-amber-400 text-amber-400"
-                      : "text-muted-foreground/20"
-                  }`}
-                />
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground mt-2 font-medium">
-              Based on {count} {count === 1 ? "review" : "reviews"}
-            </p>
+          </div>
+
+          {/* Rating Distribution Bars */}
+          <div className="w-full md:max-w-xs space-y-2">
+            {[5, 4, 3, 2, 1].map((stars) => {
+              const countForStars = distribution[stars as 1 | 2 | 3 | 4 | 5];
+              const percentage = count > 0 ? (countForStars / count) * 100 : 0;
+              return (
+                <div key={stars} className="flex items-center gap-3 text-xs">
+                  <span className="w-3 text-muted-foreground font-semibold">{stars}</span>
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400 shrink-0" />
+                  <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-amber-400 rounded-full transition-all duration-500"
+                      style={{ width: `${percentage}%` }}
+                    />
+                  </div>
+                  <span className="w-8 text-right text-muted-foreground font-medium">
+                    {Math.round(percentage)}%
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
-
-        {/* Rating Distribution Bars */}
-        <div className="w-full md:max-w-xs space-y-2">
-          {[5, 4, 3, 2, 1].map((stars) => {
-            const countForStars = distribution[stars as 1 | 2 | 3 | 4 | 5];
-            const percentage = count > 0 ? (countForStars / count) * 100 : 0;
-            return (
-              <div key={stars} className="flex items-center gap-3 text-xs">
-                <span className="w-3 text-muted-foreground font-semibold">{stars}</span>
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400 shrink-0" />
-                <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-amber-400 rounded-full"
-                    style={{ width: `${percentage}%` }}
-                  />
-                </div>
-                <span className="w-8 text-right text-muted-foreground font-medium">
-                  {Math.round(percentage)}%
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      )}
 
       {/* Reviews list */}
       {count === 0 ? (
@@ -200,7 +210,12 @@ export async function ReviewList({ toolSlug, toolName }: ReviewListProps) {
         <div className="grid grid-cols-1 gap-4">
           {reviews.map((review) => {
             const initials = review.name
-              ? review.name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()
+              ? review.name
+                  .split(" ")
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase()
               : "?";
 
             return (

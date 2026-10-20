@@ -8,6 +8,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
 import { getToolBySlug } from "@/config/tool-registry";
 import { ToolFeedback } from "@/components/support/tool-feedback";
+import { clientTelemetry } from "@/lib/observability/client";
 import {
   ArrowLeft,
   Play,
@@ -177,6 +178,13 @@ export default function ToolExecutionClient({ hideHeader = false }: { hideHeader
     if (!input.trim()) return;
     setRunning(true);
     setOutput("");
+    const runStartTime = Date.now();
+    const executionId = clientTelemetry.startToolExecution({
+      toolId: slug,
+      toolCategory: toolConfig?.category || "Utilities",
+      mode: "browser-local",
+      inputSizeBytes: new Blob([input]).size,
+    });
 
     // Simulate server side utility execution
     setTimeout(async () => {
@@ -419,10 +427,27 @@ Net Price (Before Tax): $${(price / (1 + gstPercent / 100)).toFixed(2)}`);
         } else {
           setOutput(`Success!\nUtility execution output for parameter: ${input}`);
         }
+
+        // Record execution completion in observability
+        clientTelemetry.completeToolExecution({
+          executionId,
+          toolId: slug,
+          durationMs: Date.now() - runStartTime,
+        });
+
         window.dispatchEvent(new CustomEvent("tool-success", { detail: { toolSlug: slug } }));
       } catch (err) {
         const errorMsg = err instanceof Error ? err.message : String(err);
         setOutput(`[ERROR] Execution failed:\n${errorMsg}`);
+
+        // Record execution failure in observability
+        clientTelemetry.failToolExecution({
+          executionId,
+          toolId: slug,
+          errorCode: "PROCESSING_FAILED",
+          errorMessage: errorMsg,
+          durationMs: Date.now() - runStartTime,
+        });
       } finally {
         setRunning(false);
       }

@@ -32,6 +32,7 @@ import { ConverterFAQ } from './ConverterFAQ';
 import { ConverterError } from './ConverterError';
 import { ToolCard } from '@/components/ui/tool-card';
 import { getToolBySlug, getAllTools } from '@/config/tool-registry';
+import { clientTelemetry } from '@/lib/observability/client';
 
 import { toast } from 'sonner';
 import { CloudAlert, Wifi } from 'lucide-react';
@@ -262,6 +263,13 @@ export function ConverterLayout({ config: rawConfig, hideWrapper = false }: Conv
       }
 
       // 2. Perform text/number standard conversions
+      const convStartTime = Date.now();
+      const executionId = clientTelemetry.startToolExecution({
+        toolId: slug,
+        toolCategory: config.category || "Converters",
+        mode: "browser-local",
+      });
+
       const res = await convert({
         slug,
         value: currentInput,
@@ -282,6 +290,12 @@ export function ConverterLayout({ config: rawConfig, hideWrapper = false }: Conv
         setExactValue(res.exactResult || '');
         setFormulaUsed(res.formulaUsed || '');
 
+        clientTelemetry.completeToolExecution({
+          executionId,
+          toolId: slug,
+          durationMs: Date.now() - convStartTime,
+        });
+
         // Auto log to local storage history (debounced or completed)
         if (config.inputMode === 'number') {
           const updatedHist = addHistoryItem(slug, {
@@ -298,6 +312,14 @@ export function ConverterLayout({ config: rawConfig, hideWrapper = false }: Conv
         setValidationError(res.error || 'Conversion error occurred.');
         setOutputValue('');
         setExactValue('');
+
+        clientTelemetry.failToolExecution({
+          executionId,
+          toolId: slug,
+          errorCode: "PROCESSING_FAILED",
+          errorMessage: res.error || 'Conversion error occurred.',
+          durationMs: Date.now() - convStartTime,
+        });
       }
     });
   };

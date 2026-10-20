@@ -169,6 +169,26 @@ export async function GET(req: NextRequest) {
       toolCosts: settings.toolCosts,
     });
   } catch (error: any) {
+    const isQuotaExhausted =
+      error?.code === 8 ||
+      String(error?.message).toLowerCase().includes("quota exceeded") ||
+      String(error?.message).includes("RESOURCE_EXHAUSTED");
+
+    if (isQuotaExhausted) {
+      console.warn("[Quota GET API] Database quota exceeded, returning resilient free-tier quota balances");
+      return NextResponse.json({
+        balances: {
+          daily: { used: 0, limit: 5, remaining: 5, resetAt: getNextUTCMidnightISO() },
+          monthly: { used: 0, limit: 50, remaining: 50 },
+          credits: { balance: 0 },
+        },
+        tier: "free",
+        maintenanceMode: false,
+        quotaDisabled: false,
+        databaseQuotaExceeded: true,
+      });
+    }
+
     console.error("[Quota GET API] Error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
