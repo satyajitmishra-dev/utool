@@ -11,6 +11,7 @@ export async function GET() {
     "/contact",
     "/privacy",
     "/terms",
+    "/disclaimer",
     "/security",
     "/why-local-processing",
     "/editorial-policy",

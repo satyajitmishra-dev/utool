@@ -8,7 +8,8 @@ import { ArrowRight, User } from "lucide-react";
 
 export const metadata = constructMetadata({
   title: "UTool Editorial Team & Technical Experts | utool",
-  description: "Meet the experts behind utool's technical guides and tools. Read profiles of software engineers, cybersecurity administrators, and career coaches.",
+  description: "Meet the team behind utool's utilities and technical documentation.",
+  canonicalPath: "/authors",
 });
 
 export default function AuthorsPage() {

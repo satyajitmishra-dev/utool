@@ -50,9 +50,11 @@ export function constructMetadata({
       images: [image],
       creator: "@utool",
     },
-    alternates: {
-      canonical: fullCanonicalUrl || siteConfig.url,
-    },
+    ...(fullCanonicalUrl && {
+      alternates: {
+        canonical: fullCanonicalUrl,
+      },
+    }),
     icons: {
       icon: icons,
       shortcut: "/favicon-16x16.png",
@@ -86,6 +88,7 @@ export function generateToolMetadata(slug: string): Metadata {
   return constructMetadata({
     title: tool.seoMeta.title,
     description: tool.seoMeta.description,
+    canonicalPath: `/tools/${slug}`,
   });
 }
 
@@ -98,12 +101,13 @@ export function generateBlogMetadata(slug: string): Metadata {
     return constructMetadata({
       title: "utool Blog",
       description: "Read helpful guides about PDF workflows, resume building, and developer productivity.",
+      canonicalPath: "/blog",
     });
   }
-
   return constructMetadata({
     title: post.title,
     description: post.description,
+    canonicalPath: `/blog/${slug}`,
   });
 }
 

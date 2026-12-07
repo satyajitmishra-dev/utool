@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ToolCard } from "@/components/ui/tool-card";
 import { FaqAccordion } from "@/components/ui/faq-accordion";
 import { Badge } from "@/components/ui/badge";
-import { TOOL_REGISTRY } from "@/config/tool-registry";
+import { TOOL_REGISTRY, FUNCTIONAL_SLUGS } from "@/config/tool-registry";
+import { getCategoryGuide } from "@/config/category-guides";
 import { 
   Sparkles, 
   ShieldCheck, 
@@ -95,10 +96,16 @@ export function CategoryHubLayout({
   categoryName,
   faqs
 }: CategoryHubLayoutProps) {
-  // Query all tools belonging to this category from the unified registry
+  // Query only live, canonical, non-variant tools belonging to this category
   const filteredTools = TOOL_REGISTRY.filter(
-    (t) => t.category === categoryName && t.isActive
+    (t) =>
+      t.category === categoryName &&
+      t.isActive &&
+      !t.intentVariant &&
+      FUNCTIONAL_SLUGS.has(t.slug)
   );
+  const guide = getCategoryGuide(categoryName);
+  const effectiveFaqs = faqs.length > 0 ? faqs : guide.faqs;
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -113,7 +120,7 @@ export function CategoryHubLayout({
   const hubSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "mainEntity": faqs.map((faq) => ({
+    "mainEntity": effectiveFaqs.map((faq) => ({
       "@type": "Question",
       "name": faq.q,
       "acceptedAnswer": { "@type": "Answer", "text": faq.a }
@@ -155,35 +162,70 @@ export function CategoryHubLayout({
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="primary" className="inline-flex items-center gap-1">
                     <Sparkles className="h-3 w-3" />
-                    Free Utility Hub
+                    {filteredTools.length} Live Tools
                   </Badge>
                   <Badge variant="success" className="inline-flex items-center gap-1">
                     <ShieldCheck className="h-3 w-3" />
-                    Client-Side Processing
+                    {guide.processingMode === "local"
+                      ? "Browser-Native Processing"
+                      : guide.processingMode === "server"
+                      ? "Server-Assisted AI"
+                      : "Local-First + Cloud AI"}
                   </Badge>
                 </div>
                 <h1 className="text-3xl md:text-4xl font-black tracking-tight text-foreground leading-tight">
                   {title}
                 </h1>
                 <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-                  {description}
+                  {description || guide.intro}
                 </p>
               </div>
 
               <div className="lg:col-span-2 rounded-2xl border border-border bg-card/45 p-6 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  Security Guarantee
+                  Privacy &amp; Processing Model
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Every tool in this category processes data inside your local browser tab. No uploads are triggered, keeping your data confidential.
+                  {guide.privacyNote}
                 </p>
               </div>
             </div>
           </div>
 
+          {/* Problems Solved & How to Choose */}
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="rounded-2xl border border-border bg-card/30 p-6 space-y-3">
+              <h2 className="text-base font-bold text-foreground">Problems This Category Solves</h2>
+              <ul className="space-y-2 text-xs text-muted-foreground leading-relaxed list-disc pl-4">
+                {guide.problemsSolved.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-border bg-card/30 p-6 space-y-3">
+              <h2 className="text-base font-bold text-foreground">How to Choose the Right Tool</h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">{guide.howToChoose}</p>
+            </div>
+          </section>
+
+          {/* Practical Use Cases */}
+          {guide.useCases.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="text-xl font-bold tracking-tight text-foreground">Practical Use Cases</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {guide.useCases.map((uc, idx) => (
+                  <div key={idx} className="rounded-2xl border border-border bg-card/30 p-5 space-y-2">
+                    <h3 className="text-sm font-bold text-foreground">{uc.title}</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{uc.description}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Tools Grid */}
           <section className="space-y-6">
-            <h2 className="text-xl font-bold tracking-tight text-foreground">Available Utilities</h2>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">Available Utilities ({filteredTools.length})</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredTools.map((tool, idx) => (
                 <ToolCard
@@ -202,12 +244,31 @@ export function CategoryHubLayout({
           </section>
 
           {/* FAQs Accordion */}
-          {faqs.length > 0 && (
+          {effectiveFaqs.length > 0 && (
             <section className="border-t border-border pt-12 space-y-6 max-w-4xl">
               <h2 className="text-2xl font-bold tracking-tight text-foreground text-left">
                 Frequently Asked Questions
               </h2>
-              <FaqAccordion faqs={faqs} />
+              <FaqAccordion faqs={effectiveFaqs} />
+            </section>
+          )}
+
+          {/* Related Categories */}
+          {guide.relatedCategories.length > 0 && (
+            <section className="border-t border-border pt-10 space-y-4">
+              <h2 className="text-lg font-bold tracking-tight text-foreground">Related Categories</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {guide.relatedCategories.map((rel) => (
+                  <Link
+                    key={rel.href}
+                    href={rel.href}
+                    className="rounded-2xl border border-border bg-card/30 p-5 hover:border-primary/40 transition-colors space-y-1.5"
+                  >
+                    <h3 className="text-sm font-bold text-foreground">{rel.title}</h3>
+                    <p className="text-xs text-muted-foreground">{rel.description}</p>
+                  </Link>
+                ))}
+              </div>
             </section>
           )}
 

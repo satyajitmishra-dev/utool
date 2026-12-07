@@ -14,6 +14,7 @@ import { QuotaProvider } from "@/lib/quota/quota-hooks";
 import { QuotaModal } from "@/components/quota/QuotaModal";
 import { Analytics } from "@vercel/analytics/next";
 import { ExperienceProvider } from "@/context/ExperienceContext";
+import { CookieConsentBanner } from "@/components/legal/CookieConsentBanner";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -22,10 +23,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "utool — Every Tool You Need, One Beautiful Workspace",
+  title: "UTool — Your All-in-One Online Workspace",
   description:
-    "100+ premium developer, design, and productivity tools. 100% browser-based. Zero file uploads. No tracking. Just tools that work.",
+    "130+ live PDF, image, developer, text, media, and AI tools in one simple workspace. Fast browser-based processing for core tools and transparent cloud-assisted AI.",
   manifest: "/manifest.json",
+  metadataBase: new URL("https://utool.in"),
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
     other: {
@@ -92,6 +94,7 @@ export default function RootLayout({
                     <AdSlot placement="bottom-mobile" />
                   </AdProvider>
                   <FloatingSupport />
+                  <CookieConsentBanner />
                   <QuotaModal />
                   <Toaster
                     position="top-center"

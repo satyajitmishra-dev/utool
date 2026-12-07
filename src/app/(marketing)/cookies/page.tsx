@@ -2,11 +2,13 @@ import React from "react";
 import { constructMetadata } from "@/utils/seo";
 import { Badge } from "@/components/ui/badge";
 import { GlassCard } from "@/components/ui/glass-card";
-import { Cookie, ShieldAlert, CheckCircle2, Lock } from "lucide-react";
+import { Cookie, BarChart3, CheckCircle2, Lock, Megaphone } from "lucide-react";
+import Link from "next/link";
 
 export const metadata = constructMetadata({
-  title: "Cookies Policy — Zero-Tracking Guarantee | utool",
-  description: "Read the utool Cookies Policy. We only use essential session cookies for accounts and theme settings. Zero advertising trackers, zero ad network pixels.",
+  title: "Cookies Policy — Essential, Analytics & AdSense Cookies | utool",
+  description: "Read the UTool Cookies Policy explaining essential authentication cookies, user preference storage, analytics, and Google AdSense advertising cookies.",
+  canonicalPath: "/cookies",
 });
 
 export default function CookiesPage() {
@@ -14,17 +16,22 @@ export default function CookiesPage() {
     {
       icon: Lock,
       title: "Strictly Necessary / Authentication",
-      desc: "If you register or sign in, we use Firebase Authentication cookies to remember your login session across tabs. These are essential for account billing and daily quotas."
+      desc: "Used for Firebase Authentication sessions, security tokens, and remembering your cookie consent choice."
     },
     {
       icon: CheckCircle2,
       title: "User Settings & Preferences",
-      desc: "We store user preferences like your light/dark mode preference and dashboard layouts locally in your browser storage. These are never uploaded to our servers."
+      desc: "LocalStorage and session storage keep your light/dark theme, sidebar layout, and temporary tool drafts in your browser."
     },
     {
-      icon: ShieldAlert,
-      title: "No Advertising / Marketing Trackers",
-      desc: "utool does not use ad network tracking scripts, Facebook Pixels, or cross-site marketing cookies. We respect your browser's Do-Not-Track configuration."
+      icon: BarChart3,
+      title: "Performance & Usage Analytics",
+      desc: "We use Google Analytics, Microsoft Clarity, and Vercel Analytics to measure page performance, feature usage, and error rates so we can improve reliability."
+    },
+    {
+      icon: Megaphone,
+      title: "Advertising Cookies (Google AdSense)",
+      desc: "Google and its partners may use cookies to serve relevant advertisements on eligible pages and measure ad performance. You can manage personalized ad settings via Google Ads Settings."
     }
   ];
 
@@ -41,7 +48,7 @@ export default function CookiesPage() {
             Cookies Policy
           </h1>
           <p className="text-body-sm text-muted-foreground leading-relaxed">
-            Last Updated: June 21, 2026. Effective Immediately.
+            Last Updated: December 7, 2026. Effective Immediately.
           </p>
         </div>
 
@@ -69,17 +76,24 @@ export default function CookiesPage() {
         </div>
 
         {/* More details */}
-        <div className="space-y-6 text-xs text-muted-foreground leading-relaxed text-justify">
-          <h2 className="text-sm font-bold text-foreground">Managing Cookie Preferences</h2>
+        <div className="space-y-6 text-xs text-muted-foreground leading-relaxed">
+          <h2 className="text-sm font-bold text-foreground">Managing Cookie &amp; Ad Preferences</h2>
           <p>
-            You can configure your browser to reject all cookies or notify you when a cookie is being saved. Please consult your browser's Help menu for details (Chrome, Firefox, Safari, Edge). Note that if you disable essential cookies, account functions (such as logging in or checking billing status) will not operate correctly.
-          </p>
-          <h2 className="text-sm font-bold text-foreground">Third-Party Analytics</h2>
-          <p>
-            We use privacy-centric telemetry trackers (such as Google Analytics and Microsoft Clarity) that do not collect personally identifiable coordinates or link browser tracks to user identities. They simply help us evaluate website performance, click rates, and tool errors so we can fix bugs.
+            You can manage or clear cookies in your browser settings at any time (Chrome, Firefox, Safari, Edge). Note that disabling strictly necessary cookies may prevent sign-in and billing features from working properly.
           </p>
           <p>
-            If you have questions regarding our cookie utilization, please reach out to us at <span className="text-primary font-semibold">privacy@utool.in</span>.
+            To opt out of personalized advertising from Google, visit{" "}
+            <a href="https://myadcenter.google.com/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+              Google Ads Settings
+            </a>{" "}
+            or{" "}
+            <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+              aboutads.info
+            </a>.
+          </p>
+          <p>
+            For questions, contact us at <span className="text-primary font-semibold">healgodse@gmail.com</span> or via our{" "}
+            <Link href="/contact" className="text-primary hover:underline">Contact page</Link>.
           </p>
         </div>
       </div>

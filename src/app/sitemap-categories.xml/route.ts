@@ -13,6 +13,12 @@ export async function GET() {
     "/tools/resume-tools",
     "/tools/text-tools",
     "/tools/media-tools",
+    "/tools/ai-tools",
+    "/tools/color-tools",
+    "/tools/security-tools",
+    "/tools/seo-tools",
+    "/tools/calculators",
+    "/tools/converters",
   ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

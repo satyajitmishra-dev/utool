@@ -6,6 +6,8 @@ export interface BlogPost {
   category: "PDF Guides" | "QR Guides" | "Resume Guides" | "Productivity Hacks" | "Media Guides";
   readTime: string;
   date: string;
+  updatedDate?: string;
+  status?: "draft" | "under_review" | "published" | "needs_update" | "archived";
   author: string;
   summary: string;
   paragraphs: string[];
@@ -22,7 +24,9 @@ export const blogPosts: Record<string, BlogPost> = {
     category: "PDF Guides",
     readTime: "4 min read",
     date: "June 15, 2026",
-    author: "Elena Rostova, Document Specialist",
+    updatedDate: "December 7, 2026",
+    status: "published",
+    author: "Satyajit Mishra, Founder & Lead Architect",
     summary: "Combining reports or scanning invoices often results in bloated, blurry PDFs. This guide shows you how to stich files locally in your browser to maintain maximum vector quality.",
     paragraphs: [
       "Whether you are compiling a monthly financial statement, stitching together design assets, or submitting a university portfolio, combining separate PDFs into a single file is a constant requirement. However, many online merging tools compress the final document aggressively, resulting in pixelated graphics, blurry text, and broken forms. This happens because cloud processors default to aggressive compression parameters to save bandwidth.",
@@ -41,7 +45,9 @@ export const blogPosts: Record<string, BlogPost> = {
     category: "QR Guides",
     readTime: "3 min read",
     date: "June 18, 2026",
-    author: "Marcus Chen, Network Security Admin",
+    updatedDate: "December 7, 2026",
+    status: "published",
+    author: "UTool Editorial Team",
     summary: "Stop typing long passwords for guests. Learn how to encode your network credentials into a static QR code that smartphone cameras read to join automatically.",
     paragraphs: [
       "Sharing Wi-Fi passwords is a minor hassle in every home and office. Instead of spelling out long, complex passwords or writing them on a whiteboard, you can create a custom Wi-Fi QR code. When scanned by any smartphone camera (iOS or Android), it prompts the device to join the network automatically.",
@@ -60,7 +66,9 @@ export const blogPosts: Record<string, BlogPost> = {
     category: "Resume Guides",
     readTime: "6 min read",
     date: "June 20, 2026",
-    author: "Sarah Jenkins, Executive Recruiter",
+    updatedDate: "December 7, 2026",
+    status: "published",
+    author: "UTool Editorial Team",
     summary: "Over 75% of job applications are filtered by robots before reaching human eyes. Master formatting guidelines, clean layouts, and keyword targeting.",
     paragraphs: [
       "When you apply for a job online, chances are your application goes through an Applicant Tracking System (ATS) before a recruiter ever looks at it. An ATS acts as a scanner, parse-filtering resumes based on job descriptions and keywords. If your resume is formatted poorly or lacks key terms, the software will rank it low, blocking you from interviews.",
@@ -79,7 +87,9 @@ export const blogPosts: Record<string, BlogPost> = {
     category: "Productivity Hacks",
     readTime: "5 min read",
     date: "June 21, 2026",
-    author: "David Vance, Growth Specialist",
+    updatedDate: "December 7, 2026",
+    status: "published",
+    author: "UTool Editorial Team",
     summary: "Bulky URLs with tracking parameters look messy and raise spam flags. Discover how to create clean short links that visitors trust and click.",
     paragraphs: [
       "In modern digital campaigns, links are the primary connection points between your brand and your audience. However, long, complex URLs packed with UTM tags, affiliate tracking hashes, and query variables look cluttered and spammy. They can trigger spam filters in email campaigns and look untrustworthy in social media posts.",
@@ -98,7 +108,9 @@ export const blogPosts: Record<string, BlogPost> = {
     category: "Media Guides",
     readTime: "4 min read",
     date: "June 24, 2026",
-    author: "Elena Rostova, Media Architect",
+    updatedDate: "December 7, 2026",
+    status: "published",
+    author: "UTool Editorial Team",
     summary: "Need to convert a webinar recording into a podcast, or rip music from a video? Learn how to extract clean audio streams in your browser session for maximum speed and security.",
     paragraphs: [
       "Extracting audio tracks from video files is a common necessity for content creators, students, and remote professionals. Whether you are turning a video presentation into an MP3 podcast, extracting background music, or saving audio clips from lectures, you need a workflow that is fast and secure. Most online converters upload your video file to a cloud server, which consumes massive upload bandwidth and exposes your private recordings to server leaks.",
@@ -117,7 +129,9 @@ export const blogPosts: Record<string, BlogPost> = {
     category: "Media Guides",
     readTime: "5 min read",
     date: "June 26, 2026",
-    author: "Alex Mercer, Performance Engineer",
+    updatedDate: "December 7, 2026",
+    status: "published",
+    author: "Satyajit Mishra, Founder & Lead Architect",
     summary: "Heavy video files slow down communications and trigger email storage alerts. Discover how client-side WASM video compilers compress media without quality loss.",
     paragraphs: [
       "Videos are the richest form of communication, but they are also the heaviest. Uploading a raw 1080p clip to email, Slack, or Jira often fails due to strict attachment size caps. While compressing videos before sending is the obvious fix, uploading multi-gigabyte files to public clouds for compression is slow, frustrating, and risky.",

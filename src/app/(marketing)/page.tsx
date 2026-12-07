@@ -105,13 +105,16 @@ export default function LandingPage() {
       {/* 8. Privacy Section (Trust & Privacy Layer) */}
       <TrustLayerSection />
 
-      {/* 9. Testimonials Section */}
-      <TestimonialsSection />
+      {/* 9. Practical Use Cases Section */}
+      <PracticalUseCasesSection />
 
       {/* 10. FAQ Accordion */}
       <FAQSection />
 
-      {/* 11. Final Call-to-Action */}
+      {/* 11. About UTool Summary */}
+      <AboutSummarySection />
+
+      {/* 12. Final Call-to-Action */}
       <FinalCTASection />
     </div>
   );
@@ -121,44 +124,44 @@ export default function LandingPage() {
 const HERO_CONFIGS = {
   wasm: {
     id: "wasm",
-    badge: "WASM Compiling Engines",
+    badge: "Your All-in-One Online Workspace",
     badgeIcon: Cpu,
-    title: "Everything You Need.",
-    gradientTitle: "Nothing Leaves Your Device.",
-    intro: "Convert PDFs, edit images, optimize files, generate resumes, and use powerful developer tools directly in your browser. No uploads. No waiting. Complete privacy.",
-    bullets: ["⚡ Fast", "🔒 Private", "💻 Browser-based", "🌍 Free", "❤️ No Installation"],
-    primaryCta: "Start Using Tools",
+    title: "Your All-in-One",
+    gradientTitle: "Online Workspace.",
+    intro: "130+ live tools in one simple workspace. Merge and compress PDFs, optimize images, format code, build resumes, and convert media—with local browser processing for core tools and secure APIs for AI.",
+    bullets: ["⚡ Fast", "🔒 Local-First", "💻 Browser-based", "🌍 Free Core", "❤️ No Installation"],
+    primaryCta: "Explore All Tools",
     primaryLink: "/tools",
-    secondaryCta: "Why Local Processing?",
+    secondaryCta: "How Privacy Works",
     secondaryLink: "/why-local-processing",
     glowClass: "bg-purple-500/[0.07]"
   },
   media: {
     id: "media",
-    badge: "Media Workspace Module",
+    badge: "Media & Image Workspace",
     badgeIcon: Sparkles,
-    title: "Everything You Need.",
-    gradientTitle: "Nothing Leaves Your Device.",
-    intro: "Convert PDFs, edit images, optimize files, generate resumes, and use powerful developer tools directly in your browser. No uploads. No waiting. Complete privacy.",
-    bullets: ["⚡ Fast", "🔒 Private", "💻 Browser-based", "🌍 Free", "❤️ No Installation"],
-    primaryCta: "Start Using Tools",
-    primaryLink: "/tools",
-    secondaryCta: "Why Local Processing?",
-    secondaryLink: "/why-local-processing",
+    title: "Your All-in-One",
+    gradientTitle: "Online Workspace.",
+    intro: "Resize and compress images, convert WebP and HEIC photos, trim videos, and extract audio streams—all inside a clean, unified interface without switching between dozens of single-purpose sites.",
+    bullets: ["⚡ Fast", "🔒 Local-First", "💻 Browser-based", "🌍 Free Core", "❤️ No Installation"],
+    primaryCta: "Open Media Tools",
+    primaryLink: "/tools/media-tools",
+    secondaryCta: "Image Utilities",
+    secondaryLink: "/tools/image-tools",
     glowClass: "bg-indigo-500/[0.07]"
   },
   ai: {
     id: "ai",
-    badge: "AI Workspace Module",
+    badge: "AI & OCR Workspace",
     badgeIcon: Sparkles,
-    title: "Everything You Need.",
-    gradientTitle: "Nothing Leaves Your Device.",
-    intro: "Convert PDFs, edit images, optimize files, generate resumes, and use powerful developer tools directly in your browser. No uploads. No waiting. Complete privacy.",
-    bullets: ["⚡ Fast", "🔒 Private", "💻 Browser-based", "🌍 Free", "❤️ No Installation"],
-    primaryCta: "Start Using Tools",
-    primaryLink: "/tools",
-    secondaryCta: "Why Local Processing?",
-    secondaryLink: "/why-local-processing",
+    title: "Your All-in-One",
+    gradientTitle: "Online Workspace.",
+    intro: "Extract text from scanned PDFs, transcribe audio with Whisper, remove image backgrounds, and draft documents with AI—clearly labeled whenever secure server-side processing is required.",
+    bullets: ["⚡ Fast", "🔒 Transparent", "💻 Browser-based", "🌍 Free Tier", "❤️ No Installation"],
+    primaryCta: "Open AI Tools",
+    primaryLink: "/tools/ai-tools",
+    secondaryCta: "Privacy Policy",
+    secondaryLink: "/privacy",
     glowClass: "bg-rose-500/[0.07]"
   }
 };
@@ -300,11 +303,11 @@ function HeroSection() {
               <div className="flex items-center justify-center lg:justify-start gap-6 text-caption text-muted-foreground/80 pt-2">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  <span>WASM core execution</span>
+                  <span>Browser-native core tools</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <LockKeyhole className="h-4 w-4 text-emerald-500" />
-                  <span>100% Client-Side Privacy</span>
+                  <span>Transparent data handling</span>
                 </div>
               </div>
             </motion.div>
@@ -484,12 +487,12 @@ function AnimatedCounter({ value, label, desc, icon: Icon }: { value: string; la
 /* ─── 4. SOCIAL PROOF / METRICS ─── */
 function MetricsSection() {
   const stats = [
-    { value: "100+", label: "Tools Available", desc: "Utility workflows for every day", icon: Layers },
-    { value: "100%", label: "Browser Processing", desc: "All conversions run inside your client", icon: Laptop },
-    { value: "0", label: "File Storage", desc: "Your data never hits our disks", icon: LockKeyhole },
-    { value: "Free", label: "Forever", desc: "No subscriptions for most tools", icon: Heart },
-    { value: "Fast", label: "Lightning Fast", desc: "Processed instantly at local CPU speeds", icon: Zap },
-    { value: "Private", label: "Privacy First", desc: "GDPR & HIPAA compliant by design", icon: Shield },
+    { value: "130+", label: "Live Tools", desc: "Working utilities across categories", icon: Layers },
+    { value: "Local", label: "Browser-First", desc: "Core PDF, dev & text tools run locally", icon: Laptop },
+    { value: "Clear", label: "Privacy Model", desc: "Server-assisted AI clearly labeled", icon: LockKeyhole },
+    { value: "Free", label: "Core Access", desc: "Use everyday tools without paywalls", icon: Heart },
+    { value: "Fast", label: "Instant Results", desc: "No heavy desktop installs needed", icon: Zap },
+    { value: "14", label: "Categories", desc: "PDF, Image, Media, Dev, AI & more", icon: Shield },
   ];
 
   return (
@@ -1008,24 +1011,24 @@ function PricingSection() {
 function FAQSection() {
   const faqs = [
     {
-      q: "How does local client compilation work?",
-      a: "Instead of uploading your document (like a PDF or raw PNG) to a cloud database, Utool downloads a compiled WebAssembly script directly to your browser memory when you click on a tool. The file is processed locally using your device's CPU, ensuring absolute data security and zero upload delays.",
+      q: "How does UTool process my files?",
+      a: "Core document, image, developer, text, color, security, and calculator tools run locally inside your browser using JavaScript and WebAssembly. Specialized AI, OCR, background removal, and transcription tools send your input over HTTPS to our API endpoints and third-party AI providers solely to return the result.",
     },
     {
-      q: "Does Utool store any copies of my files?",
-      a: "No. Your files are processed in isolated local script contexts and never sent to our servers. Once you close the tab, the memory is completely recycled by your browser. Your files stay exactly where they belong: on your computer.",
+      q: "Does UTool store copies of my files?",
+      a: "Local browser-based tools never transmit your files to a server—memory is cleared when you close the tab. For server-assisted tools (such as AI OCR, Whisper transcription, or URL shortening), data is processed only as needed to fulfill your request, as detailed in our Privacy Policy.",
     },
     {
-      q: "What payment platforms do you support?",
-      a: "We integrate Stripe and Razorpay to support secure global credit cards, debit cards, UPI, Apple Pay, Google Pay, and localized bank transfer channels depending on your region.",
+      q: "What payment methods do you support for Pro plans?",
+      a: "We use Razorpay to process optional Pro subscriptions securely via credit/debit cards, UPI, and supported net banking methods. Most core utilities remain free to use without a subscription.",
     },
     {
-      q: "Can I use Utool offline?",
-      a: "Yes. Once the workspace application resources are cached in your browser, the majority of client-side compiler tools (PDF compressing, short links generator, QR engines, minifiers) operate perfectly without an active internet connection.",
+      q: "Can I use UTool without installing software?",
+      a: "Yes. Every tool works directly in modern desktop and mobile browsers (Chrome, Firefox, Safari, and Edge) with no desktop installer or browser extension required.",
     },
     {
-      q: "How easy is it to cancel my subscription?",
-      a: "Very easy. You can cancel your subscription with one click directly inside your workspace settings menu. Your subscription benefits remain active until the end of your current billing period.",
+      q: "How easy is it to cancel a Pro subscription?",
+      a: "You can cancel your subscription at any time from your Billing Dashboard. Your Pro access remains active until the end of the current billing period.",
     },
   ];
 
@@ -1433,44 +1436,77 @@ function WhyUToolSection() {
   );
 }
 
-function TestimonialsSection() {
-  const testimonials = [
+function PracticalUseCasesSection() {
+  const cases = [
     {
-      quote: "UTool is a lifesaver for security. As a legal consultant, I can't upload customer agreements to cloud compressors. UTool lets me do it all locally.",
-      author: "Sarah D., Legal Compliance Officer",
-      color: "rgba(99, 102, 241, 0.05)"
+      title: "Preparing Documents for Applications",
+      desc: "Merge multi-page PDFs, compress oversized scans to meet portal upload limits, and build clean ATS-friendly resumes in minutes.",
+      href: "/tools/pdf-tools",
+      cta: "Explore PDF Tools",
     },
     {
-      quote: "Stitching 200MB engineering files in under a second directly in my browser was mindblowing. No queues or network bottleneck limiters.",
-      author: "Marcus K., Senior Backend Developer",
-      color: "rgba(239, 68, 68, 0.05)"
+      title: "Optimizing Images & Media for the Web",
+      desc: "Convert heavy PNG or HEIC photos to WebP, resize assets for social or web publishing, and extract audio tracks from video clips.",
+      href: "/tools/image-tools",
+      cta: "Explore Image Tools",
     },
     {
-      quote: "We require our authors to use UTool's markdown resume editor. It ensures student data stays private and layouts are parsed by ATS software perfectly.",
-      author: "Prof. Elena G., Career Services Director",
-      color: "rgba(16, 185, 129, 0.05)"
-    }
+      title: "Everyday Developer & Security Workflows",
+      desc: "Format and validate JSON, test regular expressions, inspect JWT claims, and generate strong passwords without leaving one workspace.",
+      href: "/tools/developer-tools",
+      cta: "Explore Developer Tools",
+    },
   ];
 
   return (
-    <Section id="testimonials" className="section-divider py-24 bg-card/5">
+    <Section id="practical-workflows" className="section-divider py-24 bg-card/5">
       <SectionHeading
-        badge="Testimonials"
-        title="Loved by teams, trusted by engineers"
-        subtitle="Read what security experts and developers say about local browser computing."
+        badge="Practical Workflows"
+        title="Built for everyday digital tasks"
+        subtitle="Combine multiple utilities in one workspace instead of jumping between disconnected single-purpose sites."
       />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto px-6">
-        {testimonials.map((t, i) => (
-          <GlassCard key={t.author} className="p-8 space-y-4 rounded-3xl border-white/[0.06] flex flex-col justify-between" hover={false}>
-            <p className="text-xs text-muted-foreground leading-relaxed italic">"{t.quote}"</p>
-            <div className="flex items-center gap-3 pt-2">
-              <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary">
-                {t.author.substring(0, 2)}
-              </div>
-              <span className="text-[11px] font-bold text-foreground">{t.author}</span>
+        {cases.map((c) => (
+          <GlassCard key={c.title} className="p-8 space-y-4 rounded-3xl border-white/[0.06] flex flex-col justify-between" hover={false}>
+            <div className="space-y-3">
+              <h3 className="text-sm font-bold text-foreground">{c.title}</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">{c.desc}</p>
             </div>
+            <Link href={c.href} className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline pt-2">
+              <span>{c.cta}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </GlassCard>
         ))}
+      </div>
+    </Section>
+  );
+}
+
+function AboutSummarySection() {
+  return (
+    <Section id="about-utool" className="section-divider py-20 bg-background">
+      <div className="max-w-4xl mx-auto px-6 text-center space-y-6">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-card/60 px-3.5 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          About UTool
+        </span>
+        <h2 className="text-display-xs sm:text-display-sm font-extrabold text-foreground tracking-tight">
+          One clean workspace for documents, media, code, and productivity
+        </h2>
+        <p className="text-body-sm text-muted-foreground leading-relaxed max-w-2xl mx-auto">
+          UTool was created to replace cluttered, ad-heavy utility websites with a consistent workspace. Wherever technically possible, tools run directly in your browser; when cloud APIs are used for AI, OCR, or media processing, we state that clearly.
+        </p>
+        <div className="flex flex-wrap justify-center gap-4 pt-2">
+          <Link href="/about" className="text-xs font-bold text-primary hover:underline">
+            Read Our Story →
+          </Link>
+          <Link href="/blog" className="text-xs font-bold text-primary hover:underline">
+            Browse Guides & Tutorials →
+          </Link>
+          <Link href="/contact" className="text-xs font-bold text-primary hover:underline">
+            Contact Support →
+          </Link>
+        </div>
       </div>
     </Section>
   );

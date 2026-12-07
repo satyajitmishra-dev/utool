@@ -2,10 +2,12 @@ import React from "react";
 import { constructMetadata } from "@/utils/seo";
 import { Badge } from "@/components/ui/badge";
 import { ShieldCheck, EyeOff, Lock } from "lucide-react";
+import Link from "next/link";
 
 export const metadata = constructMetadata({
-  title: "Privacy Policy — Zero-Data Retention Guarantee | utool",
-  description: "Read utool's privacy policy. We process all document modifications locally inside your web browser. Zero server uploads, zero logs, complete privacy.",
+  title: "Privacy Policy — Data Handling, Cookies & AdSense | utool",
+  description: "Read UTool's Privacy Policy explaining local browser processing, server-assisted AI/OCR APIs, analytics, Google AdSense cookies, and your privacy rights.",
+  canonicalPath: "/privacy",
 });
 
 export default function PrivacyPage() {
@@ -16,28 +18,28 @@ export default function PrivacyPage() {
         <div className="space-y-3">
           <Badge variant="primary" className="inline-flex items-center gap-1">
             <EyeOff className="h-3 w-3" />
-            Privacy First
+            Privacy &amp; Transparency
           </Badge>
           <h1 className="text-display-sm font-extrabold tracking-tight text-foreground">
             Privacy Policy
           </h1>
           <p className="text-xs text-muted-foreground">
-            Last Updated: June 21, 2026. Effective Immediately.
+            Last Updated: December 7, 2026. Effective Immediately.
           </p>
         </div>
 
         {/* Content sections */}
-        <div className="space-y-8 text-xs text-muted-foreground leading-relaxed text-justify">
+        <div className="space-y-8 text-xs text-muted-foreground leading-relaxed">
           <section className="space-y-3">
             <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <ShieldCheck className="h-4.5 w-4.5 text-primary" />
-              1. Zero-Data Retention (Our Core Promise)
+              1. How File Processing Works (Local vs. Server-Assisted)
             </h2>
             <p>
-              utool does not upload, save, or transmit your utility inputs, files, documents, or data to any server. When you merge, split, or compress PDF files, all processing is performed locally inside your web browser sandbox using JavaScript and WebAssembly compiled binaries.
+              <strong>Local Browser Tools:</strong> Core document, image, text, color, security, calculator, and developer utilities (such as PDF Merge, PDF Split, JSON Formatter, and Image Compressor) run locally inside your browser using JavaScript and WebAssembly. For these tools, your files remain in your device&apos;s browser memory and are not uploaded to UTool servers.
             </p>
             <p>
-              Your financial sheets, agreements, images, and text variables never leave your computer. Once you close your browser tab, all active states are completely erased from your system's volatile memory.
+              <strong>Server-Assisted &amp; AI Tools:</strong> Specialized features—including OCR (PDF/Image OCR), AI writing/summarization/code tools, AI background removal, speech-to-text transcription, URL shortening, and DNS/IP lookups—transmit your submitted input over HTTPS to UTool&apos;s API routes and third-party processing providers solely to compute and return your requested output.
             </p>
           </section>
 
@@ -46,43 +48,53 @@ export default function PrivacyPage() {
               <Lock className="h-4.5 w-4.5 text-primary" />
               2. Information We Collect
             </h2>
-            <p>
-              While document modification is entirely local, we do collect limited account-level metadata to provide membership services, premium tiers, rate limiting, and tracking logs:
-            </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Account Data:</strong> If you sign up or log in, we collect your email address and UID via Firebase Authentication to manage your workspace and quota limits.
+                <strong>Account Data:</strong> When you create an account, we collect your email address, display name, and user ID via Firebase Authentication to manage your workspace, saved history, and quota limits.
               </li>
               <li>
-                <strong>Billing Records:</strong> Subscriptions are processed through Razorpay. We do not store credit card or payment credential details on our servers. Razorpay processes all transactions securely, sending confirmation webhooks to sync your subscription status.
+                <strong>Billing Records:</strong> Optional Pro subscriptions are processed through Razorpay. We do not store full payment card numbers on our servers; Razorpay handles payment credentials and sends subscription confirmation webhooks to update your account tier.
               </li>
               <li>
-                <strong>Link Shortener Data:</strong> Short links created using our redirection engine require database mapping. We store the original destination URL, the shortened code, the creator's UID, click counts, and basic execution timestamps on our serverless database (Upstash Redis & Firestore) to perform redirection.
+                <strong>Link Shortener &amp; Support Data:</strong> Shortened URLs (destination URL, short code, creator UID, click count) and support tickets or tool reviews you submit are stored in Firestore / Upstash Redis to operate those features.
               </li>
               <li>
-                <strong>Usage Metrics:</strong> We log aggregated telemetry data (e.g. number of daily compression calls, tool errors) to monitor server performance and enforce API rate limits.
+                <strong>Usage &amp; Error Telemetry:</strong> We collect aggregated usage counts, quota consumption, and error diagnostics to maintain service stability and prevent abuse.
               </li>
             </ul>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">3. Browser Storage & Cookies</h2>
+            <h2 className="text-sm font-bold text-foreground">3. Cookies, Analytics &amp; Google AdSense</h2>
             <p>
-              We use local browser storage (such as LocalStorage and session cookies) to store basic configuration parameters, user theme settings (light/dark mode), and session authentication states. These files do not track your browsing behavior across other websites.
+              We use essential browser storage and cookies for authentication sessions, theme preferences, and consent choices. We also use analytics services (such as Google Analytics, Microsoft Clarity, and Vercel Analytics) to understand aggregate site performance and usability.
+            </p>
+            <p>
+              <strong>Advertising (Google AdSense):</strong> Third-party vendors, including Google, use cookies to serve ads based on a user&apos;s prior visits to this website or other websites. Google&apos;s use of advertising cookies enables it and its partners to serve ads to users based on their visit to UTool and/or other sites on the Internet. Users may opt out of personalized advertising by visiting{" "}
+              <a href="https://myadcenter.google.com/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                Google Ads Settings
+              </a>{" "}
+              or{" "}
+              <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                www.aboutads.info
+              </a>. See our{" "}
+              <Link href="/cookies" className="text-primary hover:underline">Cookies Policy</Link> for more details.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">4. Compliance & Security Standards</h2>
+            <h2 className="text-sm font-bold text-foreground">4. Data Retention &amp; Third-Party Services</h2>
             <p>
-              Because utool operates client-side, we bypass the compliance bottlenecks typical of cloud-based document platforms. We do not act as a data processor or data controller for your uploaded documents, ensuring compliance with the General Data Protection Regulation (GDPR), Health Insurance Portability and Accountability Act (HIPAA), and California Consumer Privacy Act (CCPA).
+              Temporary payloads sent to server-assisted AI/OCR APIs are processed only as needed to fulfill your request. Account records, saved resumes, short links, and support tickets remain stored until you delete them or request account deletion. Third-party infrastructure providers include Google Firebase, Razorpay, Upstash Redis, Resend (transactional email), and configured AI/OCR APIs.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">5. Contact Our Privacy Officer</h2>
+            <h2 className="text-sm font-bold text-foreground">5. Your Rights &amp; Contact Information</h2>
             <p>
-              If you have any questions, suggestions, or concerns regarding our privacy configurations, please contact us directly at <span className="text-primary font-semibold">privacy@utool.in</span>.
+              Depending on your jurisdiction, you may request access to, correction of, or deletion of your account data, or withdraw cookie consent at any time. To exercise these rights or ask privacy questions, email{" "}
+              <span className="text-primary font-semibold">healgodse@gmail.com</span> or use our{" "}
+              <Link href="/contact" className="text-primary hover:underline">Contact page</Link>.
             </p>
           </section>
         </div>

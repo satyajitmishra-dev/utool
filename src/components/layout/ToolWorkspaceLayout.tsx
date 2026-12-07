@@ -32,6 +32,8 @@ import { ExperienceSuccess } from "@/components/system/ExperienceSuccess";
 import { ExperienceErrorView } from "@/components/system/ExperienceErrorView";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ToolReviewsSection } from "@/components/support/tool-reviews-section";
+import { ToolEducationalSections } from "@/components/tools/ToolEducationalSections";
+import { getEnrichedToolContent } from "@/lib/tools/tool-content";
 import { toast } from "sonner";
 
 interface ToolWorkspaceLayoutProps {
@@ -144,8 +146,8 @@ export function ToolWorkspaceLayout({
     localStorage.setItem(`utool_sidebar_collapsed_${tool.slug}`, String(nextState));
   };
 
-  // Compute related tools
-  const effectiveRelatedTools = tool.relatedTools || [];
+  // Compute enriched content & accurate processing mode
+  const enriched = getEnrichedToolContent(tool);
 
   return (
     <div
@@ -183,7 +185,7 @@ export function ToolWorkspaceLayout({
                 <Sparkles className="h-3 w-3" /> Free Tool
               </Badge>
               <Badge variant="success" className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-600 border border-emerald-100 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/40">
-                <ShieldCheck className="h-3 w-3" /> 100% Secure & Client-Side
+                <ShieldCheck className="h-3 w-3" /> {enriched.processingBadge}
               </Badge>
               {tool.intentContext && (
                 <Badge variant="outline" className="inline-flex items-center gap-1 bg-blue-50 text-blue-600 border border-blue-200 dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-900/40">
@@ -197,23 +199,31 @@ export function ToolWorkspaceLayout({
             </h1>
             
             <p className="text-sm text-muted-foreground leading-relaxed max-w-4xl">
-              {tool.intro || tool.description}
+              {enriched.intro}
             </p>
           </div>
 
-          {/* Performance Badges Side-card */}
+          {/* Processing Info Side-card */}
           <div className="lg:col-span-4 border border-border rounded-3xl p-5 bg-card/60 space-y-3.5 shadow-sm">
             <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-              <Zap className="h-4.5 w-4.5 text-primary" /> Performance Advantage
+              <Zap className="h-4.5 w-4.5 text-primary" /> How Processing Works
             </h3>
             <ul className="space-y-2">
               <li className="flex items-start gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                <span><strong>Zero server uploads:</strong> Safe from leaks.</span>
+                <span>
+                  {enriched.processingMode === "local" ? (
+                    <><strong>Local browser execution:</strong> Files stay on your device.</>
+                  ) : enriched.processingMode === "server" ? (
+                    <><strong>Server-assisted API:</strong> Transmitted over HTTPS to compute results.</>
+                  ) : (
+                    <><strong>Hybrid processing:</strong> Local by default, cloud API for AI features.</>
+                  )}
+                </span>
               </li>
               <li className="flex items-start gap-2 text-xs text-muted-foreground">
                 <Cpu className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                <span><strong>Instant execution:</strong> Local CPU operations.</span>
+                <span><strong>No installation:</strong> Works in modern desktop &amp; mobile browsers.</span>
               </li>
             </ul>
           </div>
@@ -298,139 +308,9 @@ export function ToolWorkspaceLayout({
         </div>
 
         {/* -----------------------------------------------
-            Footer Accordion & SEO Information Blocks
+            Footer Educational & SEO Information Blocks
         ------------------------------------------------- */}
-        <div className="space-y-12 border-t border-border pt-12">
-          
-          {/* Benefits grid */}
-          {tool.benefits && tool.benefits.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider">Key Benefits</h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {tool.benefits.map((benefit, idx) => (
-                  <div key={idx} className="border border-border rounded-2xl p-5 bg-card/40 space-y-2.5 shadow-2xs">
-                    <h4 className="text-xs font-bold text-foreground uppercase">{benefit.title}</h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{benefit.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* How to use */}
-          {tool.howItWorks && tool.howItWorks.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider">How to Use Online</h2>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                {tool.howItWorks.map((step, idx) => (
-                  <div key={idx} className="border border-border rounded-2xl p-5 bg-card/40 relative shadow-2xs">
-                    <span className="absolute top-4 right-4 text-3xl font-black text-muted-foreground/10">{idx + 1}</span>
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/5 text-primary font-bold text-xs mb-3">{idx + 1}</div>
-                    <p className="text-xs text-foreground font-semibold leading-relaxed">{step}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Long form sections */}
-          {tool.longFormContent && tool.longFormContent.length > 0 && (
-            <section className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
-              {tool.longFormContent.map((section, idx) => (
-                <div key={idx} className="space-y-3">
-                  <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">{section.sectionTitle}</h3>
-                  {section.paragraphs.map((p, pIdx) => (
-                    <p key={pIdx} className="text-xs text-muted-foreground leading-relaxed text-justify">{p}</p>
-                  ))}
-                </div>
-              ))}
-            </section>
-          )}
-          {/* Privacy Explanation */}
-          {tool.privacyExplanation && (
-            <section className="space-y-4 max-w-4xl">
-              <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider flex items-center gap-2">
-                <Lock className="h-5 w-5 text-emerald-500" /> Privacy & Security
-              </h2>
-              <div className="rounded-2xl border border-emerald-100 dark:border-emerald-950/40 bg-emerald-50/10 p-5">
-                <p className="text-xs text-muted-foreground leading-relaxed">{tool.privacyExplanation}</p>
-              </div>
-            </section>
-          )}
-
-          {/* Common Mistakes */}
-          {tool.commonMistakes && tool.commonMistakes.length > 0 && (
-            <section className="space-y-4 max-w-4xl">
-              <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-amber-500" /> Common Mistakes to Avoid
-              </h2>
-              <ul className="space-y-3">
-                {tool.commonMistakes.map((mistake, idx) => (
-                  <li key={idx} className="flex items-start gap-3 text-xs text-muted-foreground">
-                    <span className="flex-shrink-0 mt-0.5 h-4 w-4 rounded-full bg-amber-100 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 flex items-center justify-center text-[10px] font-bold">{idx + 1}</span>
-                    <span>{mistake}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Examples */}
-          {tool.examples && tool.examples.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider flex items-center gap-2">
-                <BookOpen className="h-5 w-5 text-primary" /> Usage Examples
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {tool.examples.map((ex, idx) => (
-                  <div key={idx} className="border border-border rounded-2xl p-5 bg-card/40 space-y-2 shadow-2xs">
-                    <h4 className="text-xs font-bold text-foreground uppercase">{ex.title}</h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{ex.description}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* FAQS & Related Links */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-            {tool.faqs && tool.faqs.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider">FAQs</h2>
-                <FaqAccordion faqs={tool.faqs.map(f => ({ q: f.question, a: f.answer }))} />
-              </section>
-            )}
-
-            {/* Related Tools link row */}
-            {effectiveRelatedTools.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-lg font-extrabold tracking-tight text-foreground uppercase tracking-wider">Related Utilities</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {effectiveRelatedTools.map((relSlug) => {
-                    const relTool = allTools.find(t => t.slug === relSlug);
-                    if (!relTool) return null;
-                    return (
-                      <Link
-                        key={relSlug}
-                        href={`/tools/${relSlug}`}
-                        className="flex justify-between items-center border border-border hover:border-primary/25 rounded-2xl p-4 bg-card/30 hover:bg-muted/30 transition-all shadow-2xs"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <h4 className="text-xs font-bold text-foreground truncate">{relTool.name}</h4>
-                          <p className="text-[10px] text-muted-foreground truncate mt-0.5">{relTool.description}</p>
-                        </div>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-                      </Link>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-          </div>
-
-          {/* Social Proof & Tool Reviews */}
-          <ToolReviewsSection toolSlug={tool.slug} toolName={tool.name} />
-        </div>
+        <ToolEducationalSections tool={tool} allTools={allTools} />
 
       </div>
     </div>

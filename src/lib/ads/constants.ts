@@ -15,12 +15,39 @@ export const AD_POLICY_FORBIDDEN_PATHS = [
   "/pricing",
   "/signup",
   "/login",
+  "/forgot-password",
   "/reset-password",
   "/verify-email",
   "/dashboard",
   "/admin",
-  "/checkout"
+  "/checkout",
+  "/support",
+  "/history",
+  "/usage",
+  "/billing",
+  "/experience-test",
+  "/r/",
+  "/s/",
+  "/alternatives",
+  "/compare",
 ];
+
+export const AD_ALLOWED_CATEGORY_HUBS = new Set([
+  "pdf-tools",
+  "image-tools",
+  "developer-tools",
+  "resume-tools",
+  "text-tools",
+  "media-tools",
+  "ai-tools",
+  "color-tools",
+  "security-tools",
+  "seo-tools",
+  "finance-tools",
+  "calculators",
+  "converters",
+  "documents-tools",
+]);
 
 // Fallback affiliate/sponsored items for UTool
 export const FALLBACK_AFFILIATE_ADS = [

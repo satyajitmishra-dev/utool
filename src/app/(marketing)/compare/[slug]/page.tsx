@@ -8,8 +8,20 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
+const ALLOWED_COMPARE_SLUGS = new Set([
+  "utool-vs-ilovepdf",
+  "utool-vs-smallpdf",
+  "utool-vs-adobe-acrobat",
+  "utool-vs-canva",
+  "merge-pdf-vs-ilovepdf",
+  "compress-pdf-vs-smallpdf",
+]);
+
 function getComparisonData(slug: string) {
   const normSlug = slug.toLowerCase();
+  if (!ALLOWED_COMPARE_SLUGS.has(normSlug)) {
+    return null;
+  }
   
   // Resolve competitor name from slug
   let competitor = "Cloud PDF Converters";
@@ -46,20 +58,33 @@ function getComparisonData(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const { competitor, specificTool } = getComparisonData(slug);
+  const data = getComparisonData(slug);
+  if (!data) {
+    return { title: "Not Found", robots: { index: false, follow: false } };
+  }
+  const { competitor, specificTool } = data;
   
   const title = specificTool 
     ? `Utool vs ${competitor} for ${specificTool} — Secure Local Alternative`
     : `Utool vs ${competitor} — Best Privacy-First Utility Alternative`;
 
-  const description = `Compare features, pricing, and document security protocols between Utool and ${competitor}. See why local browser-side execution is faster and safer.`;
+  const description = `Compare features, pricing, and document processing workflows between Utool and ${competitor}.`;
 
-  return { title, description };
+  return {
+    title,
+    description,
+    alternates: { canonical: `https://utool.in/compare/${slug}` },
+    robots: { index: false, follow: true },
+  };
 }
 
 export default async function ComparisonPage({ params }: Props) {
   const { slug } = await params;
-  const { competitor, specificTool } = getComparisonData(slug);
+  const data = getComparisonData(slug);
+  if (!data) {
+    notFound();
+  }
+  const { competitor, specificTool } = data;
 
   return (
     <div className="min-h-screen bg-[#070708] text-neutral-100 font-sans selection:bg-violet-500/20 pt-28 pb-12">

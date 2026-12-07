@@ -85,6 +85,14 @@ export default async function AdminPortalPage() {
       status: "Active",
       statusColor: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
     },
+    {
+      title: "Quality & Compliance Audit",
+      desc: "Inspect site-wide SEO metadata, canonical coverage, content completeness, and AdSense placement compliance across all tools and articles.",
+      link: "/admin/quality-audit",
+      icon: Shield,
+      status: "Active",
+      statusColor: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+    },
   ];
 
   return (

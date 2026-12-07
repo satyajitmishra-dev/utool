@@ -43,9 +43,4 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export const config = {
-  api: {
-    bodyParser: false, // Disabling Next.js parser for file streaming
-  },
-};
 export const dynamic = "force-dynamic";

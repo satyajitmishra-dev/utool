@@ -4,7 +4,7 @@ import { siteConfig } from "@/config/site";
 export default function robots(): MetadataRoute.Robots {
   const baseUrl =
     siteConfig.url && !siteConfig.url.includes("localhost")
-      ? siteConfig.url
+      ? siteConfig.url.replace(/\/$/, "")
       : "https://utool.in";
 
   return {
@@ -21,6 +21,9 @@ export default function robots(): MetadataRoute.Robots {
         "/auth/",
         "/billing/",
         "/history/",
+        "/usage/",
+        "/support/",
+        "/experience-test/",
         "/signup",
         "/forgot-password",
       ],

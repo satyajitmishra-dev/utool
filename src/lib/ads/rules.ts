@@ -1,5 +1,6 @@
 import { GlobalAdConfig, UserConsent } from "./types";
-import { AD_POLICY_FORBIDDEN_PATHS } from "./constants";
+import { AD_POLICY_FORBIDDEN_PATHS, AD_ALLOWED_CATEGORY_HUBS } from "./constants";
+import { FUNCTIONAL_SLUGS } from "@/config/tool-registry";
 
 export interface RuleContext {
   userTier: "free" | "pro" | "enterprise" | "admin";
@@ -86,11 +87,17 @@ export function evaluateAdRule(
     }
   }
 
-  // 9. Compliance / Policy check for workspace pages
-  // E.g. make sure we are not loading ads in layout paths that contain active workspace boxes.
-  // This is handled by rendering component policy guards, but we double-check here.
+  // 9. Compliance / Policy check for workspace & unfinished pages
+  // Block ads on active processing states, Coming Soon tools, and intent-variant pages.
   if (context.path.includes("/processing") || context.path.includes("/results")) {
     return { shouldRender: false, reason: "Active tool process interface" };
+  }
+
+  if (context.path.startsWith("/tools/")) {
+    const slug = context.path.replace("/tools/", "").split("/")[0];
+    if (slug && !AD_ALLOWED_CATEGORY_HUBS.has(slug) && !FUNCTIONAL_SLUGS.has(slug)) {
+      return { shouldRender: false, reason: "Unfinished or non-canonical tool page" };
+    }
   }
 
   return { shouldRender: true, reason: "Passes all rule validations" };

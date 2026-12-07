@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { ToolWorkspaceClient } from "@/components/tools/tool-workspace-client";
+import { ToolEducationalSections } from "@/components/tools/ToolEducationalSections";
 import { ComingSoonWorkspace } from "@/components/tools/ComingSoonWorkspace";
 import { Button } from "@/components/ui/button";
 import { AdSlot } from "@/components/ads/AdSlot";
@@ -46,18 +47,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tool = await getMergedToolBySlug(slug);
   
   if (!tool || tool.status === "Hidden") {
-    return { title: 'Not Found' };
+    return {
+      title: 'Not Found',
+      robots: { index: false, follow: false },
+    };
   }
+
+  const canonicalSlug = tool.parentToolSlug || slug;
+  const isReady = tool.status === "Live" || tool.status === "Beta";
+  const shouldNoIndex = Boolean(tool.intentVariant || tool.noIndex || !isReady);
   
   return {
     title: tool.seoMeta.title,
     description: tool.seoMeta.description,
     keywords: tool.seoMeta.keywords,
+    alternates: {
+      canonical: `https://utool.in/tools/${canonicalSlug}`,
+    },
+    ...(shouldNoIndex && {
+      robots: {
+        index: false,
+        follow: true,
+      },
+    }),
     openGraph: {
       title: tool.seoMeta.title,
       description: tool.seoMeta.description,
       type: 'website',
-      url: `https://utool.in/tools/${slug}`,
+      url: `https://utool.in/tools/${canonicalSlug}`,
     }
   };
 }
@@ -86,6 +103,7 @@ export default async function ProgrammaticToolPage({ params }: Props) {
   const isReady = tool.status === "Live" || tool.status === "Beta";
   const effectiveSlug = tool.parentToolSlug || slug;
   const imageConfig = getImageConverterConfig(effectiveSlug);
+  const enrichedTool = { ...tool, relatedTools: effectiveRelatedTools };
 
   const isSelfLayoutTool = tool.category === "Color" || tool.category === "Security" || tool.category === "AI";
 
@@ -97,9 +115,16 @@ export default async function ProgrammaticToolPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
 
       {isSelfLayoutTool && isReady ? (
-        <ToolWorkspaceClient slug={effectiveSlug} />
+        <>
+          <ToolWorkspaceClient slug={effectiveSlug} />
+          {tool.category === "AI" && (
+            <div className="w-full max-w-[1700px] mx-auto px-6 pb-12 md:px-10">
+              <ToolEducationalSections tool={enrichedTool} allTools={allMergedTools} />
+            </div>
+          )}
+        </>
       ) : (
-        <ToolWorkspaceLayout tool={tool} allTools={allMergedTools}>
+        <ToolWorkspaceLayout tool={enrichedTool} allTools={allMergedTools}>
           {imageConfig && isReady ? (
             <ImageWorkspace config={imageConfig} />
           ) : tool.isConverter && isReady ? (

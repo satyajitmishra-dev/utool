@@ -2,10 +2,12 @@ import React from "react";
 import { constructMetadata } from "@/utils/seo";
 import { Badge } from "@/components/ui/badge";
 import { Scale, FileText } from "lucide-react";
+import Link from "next/link";
 
 export const metadata = constructMetadata({
-  title: "Terms of Service — utool Utility Agreement",
-  description: "Read the utool Terms of Service. Understand subscription plans, usage quotas, local client-side performance conditions, and user legal obligations.",
+  title: "Terms of Service — UTool Usage Agreement",
+  description: "Read the UTool Terms of Service covering acceptable use, user responsibilities, local and server-assisted tools, subscriptions, and limitations of liability.",
+  canonicalPath: "/terms",
 });
 
 export default function TermsPage() {
@@ -22,68 +24,68 @@ export default function TermsPage() {
             Terms of Service
           </h1>
           <p className="text-xs text-muted-foreground">
-            Last Updated: June 21, 2026. Effective Immediately.
+            Last Updated: December 7, 2026. Effective Immediately.
           </p>
         </div>
 
         {/* Content sections */}
-        <div className="space-y-8 text-xs text-muted-foreground leading-relaxed text-justify">
+        <div className="space-y-8 text-xs text-muted-foreground leading-relaxed">
           <section className="space-y-3">
             <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
               <FileText className="h-4.5 w-4.5 text-primary" />
               1. Acceptance of Terms
             </h2>
             <p>
-              By accessing or using utool, you agree to comply with and be bound by these Terms of Service. If you do not agree to these terms, you may not use our services or catalog.
+              By accessing or using UTool (https://utool.in), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the website or its utilities.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">2. Usage Licenses & Local Scope</h2>
+            <h2 className="text-sm font-bold text-foreground">2. Acceptable Usage &amp; User Responsibilities</h2>
             <p>
-              utool grants you a personal, non-exclusive, non-transferable, and revocable license to utilize our client-side developer, PDF, and design utilities for both personal and commercial operations. Because processing happens locally on your computer, you retain full ownership, responsibility, and copyright of all input parameters, data, and files processed.
+              UTool grants you a personal, non-exclusive, revocable license to use our browser-based and server-assisted utilities for lawful personal or commercial tasks. You retain full ownership and responsibility for all files, text, and inputs you process.
             </p>
             <p>
-              You represent and warrant that you own or have the necessary legal authorization to edit, compile, compress, or restructure any files loaded into our workstation.
+              You represent that you have the necessary rights and authorization to process any document, image, audio, or URL you submit. You agree not to use UTool for unlawful content, malware distribution, phishing links, or automated scraping/abuse of our APIs and rate limits.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">3. Subscription Tiers & Billing</h2>
+            <h2 className="text-sm font-bold text-foreground">3. File Processing &amp; Third-Party Integrations</h2>
             <p>
-              Access to some utilities or elevated rate limits requires a paid subscription. All transactions, pricing structures, and payments are handled securely by Razorpay.
+              Many core tools operate locally in your browser, while AI, OCR, background removal, transcription, URL shortening, and billing features rely on server-side APIs and third-party providers (such as Firebase, Razorpay, and AI/OCR APIs). We may enforce daily usage quotas or file size limits to maintain fair service availability.
             </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-foreground">4. Subscription Tiers &amp; Billing</h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Billing Cycle:</strong> Subscriptions are billed on a recurring monthly or annual basis. You agree to pay the fees displayed during checkout.
+                <strong>Billing Cycle:</strong> Paid Pro plans are processed through Razorpay on the billing cycle shown at checkout.
               </li>
               <li>
-                <strong>Cancellations:</strong> You can cancel your subscription at any time from your Billing Dashboard. Upon cancellation, your access remains active until the end of the current billing cycle, and no further charges will occur.
+                <strong>Cancellations:</strong> You may cancel your subscription at any time from your Billing Dashboard; access continues until the end of your current billing period.
               </li>
               <li>
-                <strong>Refunds:</strong> Payments are non-refundable except as required by law or as explicitly stated in our pricing policy.
+                <strong>Refunds:</strong> Payments are non-refundable except where required by applicable law.
               </li>
             </ul>
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">4. Prohibited Behaviors</h2>
+            <h2 className="text-sm font-bold text-foreground">5. Service Availability &amp; Limitation of Liability</h2>
             <p>
-              You agree not to bypass, hack, or exploit our daily rate limit counters, subscription gates, or server APIs. Creation of short redirection links containing malicious scripts, phishing attacks, malware distribution, or spam campaigns is strictly prohibited. utool reserves the right to deactivate any short link and terminate accounts violating these terms without notice.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-foreground">5. Disclaimer of Warranties & Limitation of Liability</h2>
-            <p>
-              utool and all its utilities are provided "as is" and "as available" without any warranty, express or implied. Since documents are processed locally, utool does not warrant that files will convert without structural error or that execution will be uninterrupted. Under no circumstances shall utool be liable for any direct, indirect, incidental, or consequential damages resulting from the use or inability to use our tools.
+              UTool and all utilities are provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of any kind. We do not guarantee uninterrupted availability or error-free output across every file format. You are responsible for verifying important outputs before use. To the maximum extent permitted by law, UTool shall not be liable for any indirect, incidental, or consequential damages arising from use of the service. See also our{" "}
+              <Link href="/disclaimer" className="text-primary hover:underline">Disclaimer</Link>.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-sm font-bold text-foreground">6. Contact Us</h2>
             <p>
-              If you have any questions or require legal clarifications, please email us at <span className="text-primary font-semibold">legal@utool.in</span>.
+              For questions about these Terms, please email{" "}
+              <span className="text-primary font-semibold">healgodse@gmail.com</span> or visit our{" "}
+              <Link href="/contact" className="text-primary hover:underline">Contact page</Link>.
             </p>
           </section>
         </div>

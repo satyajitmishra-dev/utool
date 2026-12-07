@@ -9,23 +9,34 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
+const ALLOWED_ALTERNATIVE_SLUGS = new Set([
+  "ilovepdf",
+  "smallpdf",
+  "canva",
+  "adobe-acrobat",
+]);
+
 function getCompetitorData(slug: string) {
   const normSlug = slug.toLowerCase();
+  if (!ALLOWED_ALTERNATIVE_SLUGS.has(normSlug)) {
+    return null;
+  }
+
   let competitor = "Cloud Utility Software";
   let description = "traditional SaaS tools";
   
-  if (normSlug.includes("ilovepdf")) {
+  if (normSlug === "ilovepdf") {
     competitor = "iLovePDF";
     description = "iLovePDF's online service";
-  } else if (normSlug.includes("smallpdf")) {
+  } else if (normSlug === "smallpdf") {
     competitor = "Smallpdf";
     description = "Smallpdf's compression and editing suites";
-  } else if (normSlug.includes("canva")) {
+  } else if (normSlug === "canva") {
     competitor = "Canva";
     description = "Canva's document design workflows";
-  } else if (normSlug.includes("adobe") || normSlug.includes("acrobat")) {
+  } else if (normSlug === "adobe-acrobat") {
     competitor = "Adobe Acrobat Online";
-    description = "Adobe's premium subscription portals";
+    description = "Adobe's subscription portals";
   }
 
   return { competitor, description };
@@ -33,16 +44,25 @@ function getCompetitorData(slug: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const { competitor } = getCompetitorData(slug);
+  const data = getCompetitorData(slug);
+  if (!data) {
+    return { title: "Not Found", robots: { index: false, follow: false } };
+  }
   return {
-    title: `Best Free ${competitor} Alternative — Privacy-First | Utool`,
-    description: `Looking for a safe, free alternative to ${competitor}? Utool runs entirely on your local machine with no file uploads and 100% data security.`,
+    title: `Best Free ${data.competitor} Alternative — Privacy-First | Utool`,
+    description: `Looking for an alternative to ${data.competitor}? Utool offers browser-based PDF, image, and developer utilities with transparent privacy disclosures.`,
+    alternates: { canonical: `https://utool.in/alternatives/${slug}` },
+    robots: { index: false, follow: true },
   };
 }
 
 export default async function AlternativeLandingPage({ params }: Props) {
   const { slug } = await params;
-  const { competitor, description } = getCompetitorData(slug);
+  const data = getCompetitorData(slug);
+  if (!data) {
+    notFound();
+  }
+  const { competitor, description } = data;
 
   // Grab active tools to suggest as replacements
   const suggestedTools = TOOL_REGISTRY.filter(t => t.isActive).slice(0, 6);

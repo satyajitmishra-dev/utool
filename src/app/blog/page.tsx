@@ -15,8 +15,9 @@ import {
 } from "lucide-react";
 
 export const metadata = constructMetadata({
-  title: "utool Blog — Document Guides, QR Customization & Career Hacks",
-  description: "Expert tips on PDF workflows, ATS-friendly resumes, QR code marketing, and links optimization to improve your daily digital workflows.",
+  title: "UTool Blog — Document Guides, QR Customization & Workflow Tutorials",
+  description: "Practical tutorials on PDF workflows, image optimization, ATS-friendly resumes, QR code setup, and browser-based productivity.",
+  canonicalPath: "/blog",
 });
 
 export default function BlogCatalogPage() {

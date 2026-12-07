@@ -53,6 +53,7 @@ export function SiteFooter() {
           <ul className="space-y-2.5 text-caption text-muted-foreground">
             <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link></li>
             <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link></li>
+            <li><Link href="/disclaimer" className="hover:text-foreground transition-colors">Disclaimer</Link></li>
             <li><Link href="/security" className="hover:text-foreground transition-colors">Security</Link></li>
             <li><Link href="/cookies" className="hover:text-foreground transition-colors">Cookies</Link></li>
           </ul>

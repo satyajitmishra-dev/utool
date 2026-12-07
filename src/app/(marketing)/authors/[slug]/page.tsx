@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return constructMetadata({
     title: `${author.name} — ${author.role} | utool`,
     description: author.bio,
+    canonicalPath: `/authors/${slug}`,
   });
 }
 
@@ -73,6 +74,7 @@ export default async function AuthorProfilePage({ params }: Props) {
 
             {/* Social Links */}
             <div className="flex gap-4 pt-2">
+              {author.linkedin && (
               <a
                 href={author.linkedin}
                 target="_blank"
@@ -84,6 +86,8 @@ export default async function AuthorProfilePage({ params }: Props) {
                 </svg>
                 LinkedIn
               </a>
+              )}
+              {author.github && (
               <a
                 href={author.github}
                 target="_blank"
@@ -95,6 +99,8 @@ export default async function AuthorProfilePage({ params }: Props) {
                 </svg>
                 GitHub
               </a>
+              )}
+              {author.website && (
               <a
                 href={author.website}
                 target="_blank"
@@ -104,6 +110,7 @@ export default async function AuthorProfilePage({ params }: Props) {
                 <Globe className="h-4 w-4" />
                 Website
               </a>
+              )}
             </div>
           </div>
         </GlassCard>
