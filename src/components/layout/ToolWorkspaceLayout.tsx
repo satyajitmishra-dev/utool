@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { RegistryTool } from "@/types/tool-registry";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { AdPlacement } from "@/components/ads/AdPlacement";
 import { FaqAccordion } from "@/components/ui/faq-accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -311,6 +312,7 @@ export function ToolWorkspaceLayout({
             Footer Educational & SEO Information Blocks
         ------------------------------------------------- */}
         <ToolEducationalSections tool={tool} allTools={allTools} />
+        <AdPlacement position="sponsored-link" className="pt-2" />
 
       </div>
     </div>

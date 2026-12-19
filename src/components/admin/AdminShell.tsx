@@ -77,11 +77,11 @@ const NAV_ITEMS: NavItem[] = [
     keywords: ["support", "tickets", "reviews", "feedback", "messages"],
   },
   {
-    label: "Ad Controls",
-    href: "/admin/ads",
+    label: "Ads Manager",
+    href: "/admin/monetization/ads-manager",
     icon: Tv,
     group: "Users & Revenue",
-    keywords: ["ads", "adsense", "placements", "monetization", "impressions"],
+    keywords: ["ads", "adsense", "adsterra", "placements", "monetization", "impressions"],
   },
   {
     label: "Quality Audit",
@@ -115,8 +115,12 @@ export function AdminShell({ operatorName, operatorEmail, children }: AdminShell
   const activeItem = useMemo(() => {
     if (pathname === "/admin") return NAV_ITEMS[0];
     return (
-      NAV_ITEMS.find((item) => item.href !== "/admin" && pathname.startsWith(item.href)) ||
-      NAV_ITEMS[0]
+      NAV_ITEMS.find(
+        (item) =>
+          item.href !== "/admin" &&
+          (pathname.startsWith(item.href) ||
+            (item.href === "/admin/monetization/ads-manager" && pathname.startsWith("/admin/ads")))
+      ) || NAV_ITEMS[0]
     );
   }, [pathname]);
 
@@ -218,7 +222,8 @@ export function AdminShell({ operatorName, operatorEmail, children }: AdminShell
                   const isActive =
                     item.href === "/admin"
                       ? pathname === "/admin"
-                      : pathname.startsWith(item.href);
+                      : pathname.startsWith(item.href) ||
+                        (item.href === "/admin/monetization/ads-manager" && pathname.startsWith("/admin/ads"));
 
                   return (
                     <Link

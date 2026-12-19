@@ -40,12 +40,27 @@ export interface UserConsent {
   gdprConsent: boolean; // Accept cookies & personalized tracking
   ccpaConsent: boolean; // Opt-in to sale/sharing of data
   saved: boolean;       // Has the preference been submitted
+  essential?: boolean;
+  analytics?: boolean;
+  advertising?: boolean;
+  personalizedAds?: boolean;
+  updatedAt?: string;
 }
 
 export interface AdEventLog {
   id: string;
   timestamp: number;
-  eventType: "requested" | "loaded" | "filled" | "failed" | "visible" | "clicked";
+  eventType:
+    | "requested"
+    | "loaded"
+    | "filled"
+    | "failed"
+    | "visible"
+    | "clicked"
+    | "script_attempt"
+    | "script_failed"
+    | "config_error"
+    | "blocked";
   placementId: string;
   provider: AdProviderType;
   path: string;

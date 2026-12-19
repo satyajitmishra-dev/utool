@@ -134,9 +134,9 @@ export default async function AdminPortalPage() {
         : "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
     },
     {
-      title: "Advertisement Control Manager",
-      desc: "Configure live Firestore ad settings, publisher ID, placement sizes, and inspect tracked ad_events telemetry.",
-      link: "/admin/ads",
+      title: "Monetization → Ads Manager",
+      desc: "Manage Google AdSense, Adsterra placements, encrypted API credentials, consent controls, and provider-reported analytics.",
+      link: "/admin/monetization/ads-manager",
       icon: Sliders,
       status: moduleCounts.adKillSwitch
         ? "Kill Switch"

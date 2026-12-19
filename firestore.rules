@@ -111,6 +111,24 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Centralized Monetization System (Server-only writes via Firebase Admin SDK; NEVER publicly readable)
+    match /ad_networks/{networkId} {
+      allow read, write: if false; // Contains encrypted secrets — Admin API only
+    }
+
+    match /ad_placements/{placementId} {
+      allow read, write: if false; // Exposed strictly sanitized via /api/ads/public-config
+    }
+
+    match /ad_settings/{settingId} {
+      allow read, write: if false; // Server-side managed via Admin API
+    }
+
+    match /ad_analytics/{analyticsId} {
+      allow read: if isAdmin();
+      allow write: if false; // Synced server-side via Adsterra Publisher API
+    }
+
     // ==========================================
     // 9. CENTRALIZED OBSERVABILITY & AUDIT LOGS
     // ==========================================

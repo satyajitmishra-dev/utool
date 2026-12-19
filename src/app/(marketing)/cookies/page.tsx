@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Cookie, BarChart3, CheckCircle2, Lock, Megaphone } from "lucide-react";
 import Link from "next/link";
+import { AdConsentButton } from "@/components/ads/AdConsentButton";
 
 export const metadata = constructMetadata({
   title: "Cookies Policy — Essential, Analytics & AdSense Cookies | utool",
@@ -30,8 +31,8 @@ export default function CookiesPage() {
     },
     {
       icon: Megaphone,
-      title: "Advertising Cookies (Google AdSense)",
-      desc: "Google and its partners may use cookies to serve relevant advertisements on eligible pages and measure ad performance. You can manage personalized ad settings via Google Ads Settings."
+      title: "Advertising Cookies (Google AdSense & Optional Partners)",
+      desc: "Google and, only if explicitly enabled by administrators, additional ad networks (such as Adsterra) may use cookies on eligible content pages after required consent. You can manage or withdraw consent below or via Google Ads Settings."
     }
   ];
 
@@ -48,8 +49,9 @@ export default function CookiesPage() {
             Cookies Policy
           </h1>
           <p className="text-body-sm text-muted-foreground leading-relaxed">
-            Last Updated: December 7, 2026. Effective Immediately.
+            Last Updated: December 19, 2026. Effective Immediately.
           </p>
+          <AdConsentButton />
         </div>
 
         {/* Categories */}

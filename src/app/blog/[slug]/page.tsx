@@ -24,6 +24,7 @@ import path from "path";
 import { marked } from "marked";
 import { ToolEmbed } from "@/components/tools/ToolEmbed";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { AdPlacement } from "@/components/ads/AdPlacement";
 
 
 interface Props {
@@ -320,6 +321,7 @@ export default async function BlogPostReaderPage({ params }: Props) {
 
           {/* Bottom Banner Ad */}
           <AdSlot placement="blog-bottom" />
+          <AdPlacement position="sponsored-link" className="mt-4" />
         </main>
       </div>
 

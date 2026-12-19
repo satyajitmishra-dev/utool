@@ -28,7 +28,7 @@ export function useAds(placementId: string) {
     };
   }
 
-  const { adConfig, isLoading, isOffline, consent, sessionStats } = adContext;
+  const { adConfig, publicConfig, isLoading, isOffline, consent, sessionStats, isAuthenticatedUser } = adContext;
 
   // Resolve user tier
   let userTier: RuleContext["userTier"] = "free";
@@ -37,9 +37,30 @@ export function useAds(placementId: string) {
   } else if (membership.plan === "pro" && membership.active) {
     userTier = "pro";
   } else if ((membership.plan as string) === "enterprise" && membership.active) {
-    // Treat other non-free tiers as enterprise if configured
     userTier = "enterprise";
   }
+
+  const effectiveConfig = publicConfig
+    ? {
+        ...adConfig,
+        enabled: adConfig.enabled && publicConfig.settings.globalEnabled,
+        emergencyKillSwitch: adConfig.emergencyKillSwitch || publicConfig.settings.emergencyKillSwitch,
+        frequencyCap: publicConfig.settings.frequencyCap,
+        sessionMinDelay: publicConfig.settings.sessionMinDelay,
+      }
+    : adConfig;
+
+  const audienceBlocked = Boolean(
+    publicConfig &&
+      ((userTier === "pro" && !publicConfig.settings.showToPro) ||
+        (userTier === "enterprise" && !publicConfig.settings.showToPro) ||
+        (isAuthenticatedUser && userTier === "free" && !publicConfig.settings.showToLoggedIn) ||
+        (!isAuthenticatedUser && !publicConfig.settings.showToGuests))
+  );
+
+  const consentBlocked = Boolean(
+    publicConfig?.settings.requireConsentBeforeAds && !(consent.advertising ?? consent.gdprConsent)
+  );
 
   const ruleContext: RuleContext = {
     userTier,
@@ -51,15 +72,19 @@ export function useAds(placementId: string) {
     path: pathname,
   };
 
-  const evaluation = evaluateAdRule(placementId, adConfig, ruleContext);
-
-  // If client is offline, force hiding of ads (we will show fallbacks or placeholders)
-  const shouldRender = evaluation.shouldRender && !isOffline;
+  const evaluation = evaluateAdRule(placementId, effectiveConfig, ruleContext);
+  const shouldRender = evaluation.shouldRender && !isOffline && !audienceBlocked && !consentBlocked;
 
   return {
     shouldRender,
-    reason: isOffline ? "Client is offline" : evaluation.reason,
-    config: adConfig,
+    reason: isOffline
+      ? "Client is offline"
+      : audienceBlocked
+      ? "Disabled for current user tier"
+      : consentBlocked
+      ? "Waiting for advertising consent"
+      : evaluation.reason,
+    config: effectiveConfig,
     placementConfig: adConfig.placements[placementId] || null,
     isLoading,
     isOffline,

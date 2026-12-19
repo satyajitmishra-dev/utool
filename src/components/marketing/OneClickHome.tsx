@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { TOOL_REGISTRY, FUNCTIONAL_SLUGS } from "@/config/tool-registry";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { AdPlacement } from "@/components/ads/AdPlacement";
 import { useOneClickLang } from "@/context/OneClickLangContext";
 import { toast } from "sonner";
 import {
@@ -1033,8 +1034,9 @@ export function OneClickHome() {
       </section>
 
       {/* Policy-compliant native ad slot separated from tool grids */}
-      <div className="mx-auto max-w-[1120px] px-5 py-4">
+      <div className="mx-auto max-w-[1120px] px-5 py-4 space-y-3">
         <AdSlot placement="home-native" />
+        <AdPlacement position="sponsored-link" />
       </div>
 
       {/* ─── WHY UTOOL (TRUST STRIP) ─── */}

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useRef } from "react";
+import React, { createContext, useState, useEffect, useRef, useCallback } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/config/firebase";
 import { useAuth } from "@/hooks/use-auth";
 import { GlobalAdConfig, UserConsent } from "../lib/ads/types";
+import { PublicMonetizationConfig } from "../lib/ads/monetization-types";
 import { DEFAULT_GLOBAL_AD_CONFIG } from "../lib/ads/config";
 import { AD_STORAGE_KEYS } from "../lib/ads/constants";
 import { getNetworkSpeed, loadUserConsent, saveUserConsent } from "../lib/ads/utils";
@@ -17,13 +18,19 @@ interface SessionStats {
 
 interface AdContextType {
   adConfig: GlobalAdConfig;
+  publicConfig: PublicMonetizationConfig | null;
   isLoading: boolean;
   isOffline: boolean;
   networkSpeed: "slow-3g" | "fast-3g" | "4g" | "5g-fast" | "unknown";
   isPremiumUser: boolean;
+  isAuthenticatedUser: boolean;
   consent: UserConsent;
+  consentManagerOpen: boolean;
+  openConsentManager: () => void;
+  closeConsentManager: () => void;
   sessionStats: SessionStats;
   setConsent: (consent: UserConsent) => void;
+  withdrawConsent: () => void;
   incrementImpressions: () => void;
   incrementClicks: () => void;
   refreshConfig: () => Promise<void>;
@@ -32,24 +39,48 @@ interface AdContextType {
 export const AdContext = createContext<AdContextType | undefined>(undefined);
 
 export function AdProviderWrapper({ children }: { children: React.ReactNode }) {
-  const { membership, isAdmin } = useAuth();
+  const { user, membership, isAdmin } = useAuth();
   const [adConfig, setAdConfig] = useState<GlobalAdConfig>(DEFAULT_GLOBAL_AD_CONFIG);
+  const [publicConfig, setPublicConfig] = useState<PublicMonetizationConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
   const [networkSpeed, setNetworkSpeed] = useState<ReturnType<typeof getNetworkSpeed>>("unknown");
-  const [consent, setConsentState] = useState<UserConsent>({ gdprConsent: false, ccpaConsent: false, saved: false });
+  const [consent, setConsentState] = useState<UserConsent>({
+    gdprConsent: false,
+    ccpaConsent: false,
+    saved: false,
+    essential: true,
+    analytics: false,
+    advertising: false,
+    personalizedAds: false,
+  });
+  const [consentManagerOpen, setConsentManagerOpen] = useState(false);
   const [sessionStats, setSessionStats] = useState<SessionStats>({ impressions: 0, clicks: 0, elapsedSeconds: 0 });
   const sessionTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Derive premium user tier
+  const isAuthenticatedUser = Boolean(user);
   const isPremiumUser = membership.plan === "pro" || (membership.active && membership.plan !== "free") || isAdmin;
 
-  // 1. Sync config with Firestore real-time updates
+  // Fetch centralized sanitized public monetization config (never contains secrets/drafts/disabled placements)
+  const fetchPublicConfig = useCallback(async () => {
+    if (typeof window === "undefined" || !navigator.onLine) return;
+    try {
+      const res = await fetch("/api/ads/public-config", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as PublicMonetizationConfig;
+      if (data && data.settings && Array.isArray(data.placements)) {
+        setPublicConfig(data);
+      }
+    } catch {
+      // Non-fatal: fall back to legacy `settings/adConfig` listener
+    }
+  }, []);
+
+  // 1. Legacy Firestore config listener (preserved for backward compatibility)
   useEffect(() => {
     setIsLoading(true);
     const docRef = doc(db, "settings", "adConfig");
 
-    // Real-time snapshot listener on Firestore configuration document
     const unsubscribe = onSnapshot(
       docRef,
       (snapshot) => {
@@ -70,19 +101,19 @@ export function AdProviderWrapper({ children }: { children: React.ReactNode }) {
       },
       (error: any) => {
         if (error?.code === "permission-denied" || error?.message?.toLowerCase().includes("permission")) {
-          console.warn("[Ad System] Firestore configuration listener permission denied. Ensure your local firestore.rules are deployed to the cloud. Defaulting to local ad configurations.");
-        } else {
-          console.warn("[Ad Context] Firestore subscribe failed, using defaults:", error);
+          console.warn("[Ad System] Firestore configuration listener permission denied. Using defaults.");
         }
         setAdConfig(DEFAULT_GLOBAL_AD_CONFIG);
         setIsLoading(false);
       }
     );
 
-    return () => unsubscribe();
-  }, []);
+    fetchPublicConfig();
 
-  // 2. Setup Debug Mode globally on window for analytics
+    return () => unsubscribe();
+  }, [fetchPublicConfig]);
+
+  // 2. Setup Debug Mode globally on window
   useEffect(() => {
     if (typeof window !== "undefined") {
       (window as any).__UTOOL_AD_DEBUG__ = adConfig.debugMode || adConfig.testAds;
@@ -99,24 +130,19 @@ export function AdProviderWrapper({ children }: { children: React.ReactNode }) {
     };
 
     updateNetwork();
-
     window.addEventListener("online", updateNetwork);
     window.addEventListener("offline", updateNetwork);
-    
-    // Listen for connection changes
-    const conn = (navigator as any).connection ||
-                 (navigator as any).mozConnection ||
-                 (navigator as any).webkitConnection;
-    if (conn) {
-      conn.addEventListener("change", updateNetwork);
-    }
+
+    const conn =
+      (navigator as any).connection ||
+      (navigator as any).mozConnection ||
+      (navigator as any).webkitConnection;
+    if (conn) conn.addEventListener("change", updateNetwork);
 
     return () => {
       window.removeEventListener("online", updateNetwork);
       window.removeEventListener("offline", updateNetwork);
-      if (conn) {
-        conn.removeEventListener("change", updateNetwork);
-      }
+      if (conn) conn.removeEventListener("change", updateNetwork);
     };
   }, []);
 
@@ -126,45 +152,60 @@ export function AdProviderWrapper({ children }: { children: React.ReactNode }) {
   }, []);
 
   const handleSetConsent = (newConsent: UserConsent) => {
-    setConsentState(newConsent);
-    saveUserConsent(newConsent);
+    const normalized: UserConsent = {
+      ...newConsent,
+      essential: true,
+      analytics: newConsent.analytics ?? Boolean(newConsent.gdprConsent),
+      advertising: newConsent.advertising ?? Boolean(newConsent.gdprConsent),
+      personalizedAds: newConsent.personalizedAds ?? Boolean(newConsent.gdprConsent && newConsent.ccpaConsent),
+      updatedAt: new Date().toISOString(),
+    };
+    setConsentState(normalized);
+    saveUserConsent(normalized);
+    setConsentManagerOpen(false);
+  };
+
+  const withdrawConsent = () => {
+    handleSetConsent({
+      gdprConsent: false,
+      ccpaConsent: false,
+      essential: true,
+      analytics: false,
+      advertising: false,
+      personalizedAds: false,
+      saved: true,
+    });
   };
 
   // 5. Manage Session Timings and Frequency caps
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // Retrieve or initialize session impressions & start time
-    const initSession = () => {
-      const now = Date.now();
-      let startStr = sessionStorage.getItem(AD_STORAGE_KEYS.SESSION_START);
-      if (!startStr) {
-        sessionStorage.setItem(AD_STORAGE_KEYS.SESSION_START, now.toString());
-        startStr = now.toString();
-      }
-      
-      const sessionStart = parseInt(startStr, 10);
-      const initialElapsed = (now - sessionStart) / 1000;
+    const now = Date.now();
+    let startStr = sessionStorage.getItem(AD_STORAGE_KEYS.SESSION_START);
+    if (!startStr) {
+      sessionStorage.setItem(AD_STORAGE_KEYS.SESSION_START, now.toString());
+      startStr = now.toString();
+    }
 
-      const impsStr = sessionStorage.getItem(AD_STORAGE_KEYS.SESSION_IMPRESSIONS);
-      const imps = impsStr ? parseInt(impsStr, 10) : 0;
+    const sessionStart = parseInt(startStr, 10);
+    const initialElapsed = (now - sessionStart) / 1000;
 
-      setSessionStats({
-        impressions: imps,
-        clicks: 0,
-        elapsedSeconds: initialElapsed,
-      });
+    const impsStr = sessionStorage.getItem(AD_STORAGE_KEYS.SESSION_IMPRESSIONS);
+    const imps = impsStr ? parseInt(impsStr, 10) : 0;
 
-      // Update timer every second
-      sessionTimerRef.current = setInterval(() => {
-        setSessionStats((prev) => ({
-          ...prev,
-          elapsedSeconds: (Date.now() - sessionStart) / 1000,
-        }));
-      }, 1000);
-    };
+    setSessionStats({
+      impressions: imps,
+      clicks: 0,
+      elapsedSeconds: initialElapsed,
+    });
 
-    initSession();
+    sessionTimerRef.current = setInterval(() => {
+      setSessionStats((prev) => ({
+        ...prev,
+        elapsedSeconds: (Date.now() - sessionStart) / 1000,
+      }));
+    }, 1000);
 
     return () => {
       if (sessionTimerRef.current) clearInterval(sessionTimerRef.current);
@@ -184,19 +225,25 @@ export function AdProviderWrapper({ children }: { children: React.ReactNode }) {
   };
 
   const refreshConfig = async () => {
-    // Realtime listener handles config, but let's provide a trigger force-refresh just in case
+    await fetchPublicConfig();
     setAdConfig((prev) => ({ ...prev }));
   };
 
   const value: AdContextType = {
     adConfig,
+    publicConfig,
     isLoading,
     isOffline,
     networkSpeed,
     isPremiumUser,
+    isAuthenticatedUser,
     consent,
+    consentManagerOpen,
+    openConsentManager: () => setConsentManagerOpen(true),
+    closeConsentManager: () => setConsentManagerOpen(false),
     sessionStats,
     setConsent: handleSetConsent,
+    withdrawConsent,
     incrementImpressions,
     incrementClicks,
     refreshConfig,

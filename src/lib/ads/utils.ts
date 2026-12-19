@@ -54,6 +54,10 @@ export function loadUserConsent(): UserConsent {
     gdprConsent: false,
     ccpaConsent: false,
     saved: false,
+    essential: true,
+    analytics: false,
+    advertising: false,
+    personalizedAds: false,
   };
 
   if (typeof window === "undefined") return defaultConsent;
@@ -61,7 +65,17 @@ export function loadUserConsent(): UserConsent {
   try {
     const raw = localStorage.getItem(AD_STORAGE_KEYS.CONSENT);
     if (raw) {
-      return JSON.parse(raw) as UserConsent;
+      const parsed = JSON.parse(raw) as Partial<UserConsent>;
+      const advertising = parsed.advertising ?? Boolean(parsed.gdprConsent);
+      const analytics = parsed.analytics ?? Boolean(parsed.gdprConsent);
+      return {
+        ...defaultConsent,
+        ...parsed,
+        essential: true,
+        analytics,
+        advertising,
+        personalizedAds: parsed.personalizedAds ?? Boolean(parsed.gdprConsent && parsed.ccpaConsent),
+      };
     }
   } catch (err) {
     console.warn("[Ad Utils] Failed to load consent from localStorage:", err);
