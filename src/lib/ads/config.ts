@@ -9,7 +9,7 @@ export const DEFAULT_GLOBAL_AD_CONFIG: GlobalAdConfig = {
   emergencyKillSwitch: false,
   activeProvider: "adsense",
   debugMode: false,
-  testAds: true, // Defaults to test ads in local environments
+  testAds: false, // Never show fake "Test Ad Unit" placeholders to visitors or reviewers
   adsensePubId: DEFAULT_ADSENSE_PUB_ID,
   frequencyCap: 8, // Max 8 ad impressions per session
   sessionMinDelay: 4, // Wait 4 seconds on initial entry before rendering ads

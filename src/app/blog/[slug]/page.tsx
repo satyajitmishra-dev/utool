@@ -193,7 +193,7 @@ export default async function BlogPostReaderPage({ params }: Props) {
           </div>
 
           {/* Article Body Content */}
-          <article className="space-y-6 text-sm text-neutral-300 leading-relaxed text-justify">
+          <article className="space-y-6 text-sm sm:text-base text-foreground/85 leading-relaxed">
             {hasMarkdown ? (
               (() => {
                 const blocks = markdownContent.split(/\r?\n\r?\n/);
@@ -217,7 +217,7 @@ export default async function BlogPostReaderPage({ params }: Props) {
                         element = (
                           <div
                             key={blockIdx}
-                            className="prose prose-neutral dark:prose-invert max-w-none text-neutral-300 space-y-4"
+                            className="prose prose-slate dark:prose-invert max-w-none text-foreground/85 prose-headings:text-foreground prose-headings:font-bold prose-strong:text-foreground prose-a:text-primary space-y-4"
                             dangerouslySetInnerHTML={{ __html: parsedHtml }}
                           />
                         );

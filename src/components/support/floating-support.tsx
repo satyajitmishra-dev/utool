@@ -13,11 +13,6 @@ export function FloatingSupport() {
 
   const [isExpanded, setIsExpanded] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
-
-  // Disable floating support widget inside the admin panel
-  if (pathname && pathname.startsWith("/admin")) {
-    return null;
-  }
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [activeToolSlug, setActiveToolSlug] = useState("");
   const [initialReviewRating, setInitialReviewRating] = useState<number>(0);
@@ -58,6 +53,12 @@ export function FloatingSupport() {
     window.addEventListener("open-support-ticket", handleOpenSupport);
     return () => window.removeEventListener("open-support-ticket", handleOpenSupport);
   }, []);
+
+  // Disable floating support widget inside the admin panel and on the homepage
+  // (the homepage provides its own clean "Need help?" popover)
+  if (pathname && (pathname.startsWith("/admin") || pathname === "/")) {
+    return null;
+  }
 
   return (
     <>

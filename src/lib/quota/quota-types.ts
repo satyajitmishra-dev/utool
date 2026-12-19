@@ -57,4 +57,5 @@ export interface QuotaLimitSettings {
   toolCosts: Record<string, ToolCost>;
   quotaDisabled: boolean;
   maintenanceMode: boolean;
+  manualResetTime?: string | null;
 }

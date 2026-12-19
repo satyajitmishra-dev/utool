@@ -1,55 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase-admin";
+import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import { getAuthUser } from "@/lib/auth-server";
-import { isAdmin } from "@/app/actions/support";
-import { FieldValue } from "firebase-admin/firestore";
+import { redis } from "@/lib/redis";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { getQuotaLimitsSettings } from "@/lib/quota/quota-server";
+import { getNextUTCMidnightISO, getUTCOfToday } from "@/lib/quota/quota-utils";
+import {
+  getAdminContext,
+  isQuotaExceededError,
+  normalizeUserQuota,
+  toISOStringSafe,
+  writeAdminAuditLog,
+} from "@/lib/admin/helpers";
 
-// Helper to check user's RBAC role and permissions
-async function getAdminRoleAndClearance(uid: string, email?: string) {
-  // Fallback for environment admin
-  const adminMailEnv = process.env.ADMIN_MAIL?.toLowerCase().trim();
-  if (email && adminMailEnv && email.toLowerCase().trim() === adminMailEnv) {
-    return {
-      role: "owner",
-      canWrite: true,
-      permissions: {
-        owner: true,
-        super_admin: true,
-        admin: true,
-        support: true,
-        finance: true,
-        developer: true,
-        moderator: true,
-        read_only: true,
-      }
-    };
+export const dynamic = "force-dynamic";
+
+async function safeRedisDel(key: string) {
+  try {
+    await redis.del(key);
+  } catch (err) {
+    console.warn(`[admin/users] Redis del failed for ${key}:`, err);
   }
-
-  const userSnap = await adminDb.collection("users").doc(uid).get();
-  if (!userSnap.exists) {
-    return { role: "read_only", canWrite: false, permissions: {} };
-  }
-
-  const data = userSnap.data();
-  const role = data?.role || "read_only";
-
-  const permissions: Record<string, boolean> = {
-    owner: role === "owner",
-    super_admin: role === "owner" || role === "super_admin",
-    admin: role === "owner" || role === "super_admin" || role === "admin",
-    support: role === "owner" || role === "super_admin" || role === "admin" || role === "support",
-    finance: role === "owner" || role === "super_admin" || role === "admin" || role === "finance",
-    developer: role === "owner" || role === "super_admin" || role === "admin" || role === "developer",
-    moderator: role === "owner" || role === "super_admin" || role === "admin" || role === "moderator",
-    read_only: true,
-  };
-
-  const canWrite = role !== "read_only";
-
-  return { role, canWrite, permissions };
 }
 
-// GET: Fetch all users (filtered, sorted, paginated)
 export async function GET(req: NextRequest) {
   try {
     const user = await getAuthUser();
@@ -57,100 +30,141 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { role, permissions } = await getAdminRoleAndClearance(user.uid, user.email);
-    if (!permissions.admin && !permissions.support && !permissions.finance && !permissions.developer && !permissions.moderator) {
+    const adminCtx = await getAdminContext(user.uid, user.email);
+    if (!adminCtx.isAuthorized) {
       return NextResponse.json({ error: "Permission Denied" }, { status: 403 });
     }
 
     const url = new URL(req.url);
-    const limit = parseInt(url.searchParams.get("limit") || "20");
+    const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "20", 10) || 20));
     const lastId = url.searchParams.get("lastId") || "";
     const search = url.searchParams.get("search") || "";
     const roleFilter = url.searchParams.get("role") || "";
     const statusFilter = url.searchParams.get("status") || "";
     const tierFilter = url.searchParams.get("subscriptionTier") || "";
     const sortBy = url.searchParams.get("sortBy") || "createdAt";
-    const sortOrder = url.searchParams.get("sortOrder") || "desc";
+    const sortOrder = url.searchParams.get("sortOrder") === "asc" ? "asc" : "desc";
 
-    let query: any = adminDb.collection("users");
+    const todayStr = getUTCOfToday();
+    let quotaSettings = null;
+    try {
+      quotaSettings = await getQuotaLimitsSettings();
+    } catch {
+      // Safe fallback to defaults inside normalizeUserQuota
+    }
 
-    // Apply basic Firestore filters
+    let query: FirebaseFirestore.Query = adminDb.collection("users");
     if (roleFilter) query = query.where("role", "==", roleFilter);
     if (statusFilter) query = query.where("status", "==", statusFilter);
     if (tierFilter) query = query.where("subscriptionTier", "==", tierFilter);
 
-    // Apply sorting with resilient fallback if composite index is pending
-    let snapshot;
-    try {
-      query = query.orderBy(sortBy, sortOrder as "asc" | "desc").limit(300);
-      snapshot = await query.get();
-    } catch (indexErr) {
-      // Fallback: Query with filters and bounded limit, then sort in memory
-      let fallbackQuery: any = adminDb.collection("users");
-      if (roleFilter) fallbackQuery = fallbackQuery.where("role", "==", roleFilter);
-      if (statusFilter) fallbackQuery = fallbackQuery.where("status", "==", statusFilter);
-      if (tierFilter) fallbackQuery = fallbackQuery.where("subscriptionTier", "==", tierFilter);
-      snapshot = await fallbackQuery.limit(300).get();
-    }
+    const SCAN_LIMIT = 1000;
+    const [countSnap, snapshot] = await Promise.all([
+      adminDb
+        .collection("users")
+        .count()
+        .get()
+        .catch(() => null),
+      query.limit(SCAN_LIMIT).get(),
+    ]);
 
-    let users = snapshot.docs.map((doc: any) => {
+    const exactPlatformUsers = countSnap ? countSnap.data().count : snapshot.size;
+
+    let users = snapshot.docs.map((doc) => {
       const data = doc.data();
+      const quota = normalizeUserQuota(data, quotaSettings, todayStr);
       return {
         ...data,
-        createdAt: data.createdAt?.toDate?.()?.toISOString() || data.createdAt || null,
-        updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt || null,
-        lastActiveAt: data.lastActiveAt?.toDate?.()?.toISOString() || data.lastActiveAt || null,
+        uid: data.uid || doc.id,
+        role: data.role || "user",
+        status: data.status || "active",
+        subscriptionTier: quota.tier,
+        tier: quota.tier,
+        subscriptionStatus: data.subscriptionStatus || (quota.tier === "free" ? "none" : "active"),
+        dailyUsageCount: quota.dailyUsesUsed,
+        dailyUsage: quota.dailyUsesUsed,
+        totalUsage: quota.totalUses,
+        storageUsedBytes: quota.storageUsedBytes,
+        maxStorageBytes: quota.storageLimitBytes === "unlimited" ? null : quota.storageLimitBytes,
+        maxDailyAICredits: quota.aiCreditsLimit === "unlimited" ? null : quota.aiCreditsLimit,
+        quota,
+        createdAt: toISOStringSafe(data.createdAt),
+        updatedAt: toISOStringSafe(data.updatedAt),
+        lastActiveAt: toISOStringSafe(data.lastActiveAt),
       };
     });
 
-    // In-memory sort fallback
-    users.sort((a: any, b: any) => {
-      const valA = a[sortBy] ? new Date(a[sortBy]).getTime() : 0;
-      const valB = b[sortBy] ? new Date(b[sortBy]).getTime() : 0;
-      return sortOrder === "asc" ? valA - valB : valB - valA;
-    });
-
-    // In-memory advanced search filtering if search parameter is present (resilient prefix matching)
     if (search.trim()) {
       const q = search.toLowerCase().trim();
-      users = users.filter((u: any) => 
-        (u.email || "").toLowerCase().includes(q) ||
-        (u.displayName || "").toLowerCase().includes(q) ||
-        (u.uid || "").toLowerCase().includes(q)
+      users = users.filter(
+        (u: any) =>
+          (u.email || "").toLowerCase().includes(q) ||
+          (u.displayName || "").toLowerCase().includes(q) ||
+          (u.name || "").toLowerCase().includes(q) ||
+          (u.uid || "").toLowerCase().includes(q)
       );
     }
 
-    // Pagination slice
-    let paginatedUsers = users;
-    let nextLastId = "";
-
-    if (lastId) {
-      const index = users.findIndex((u: any) => u.uid === lastId);
-      if (index !== -1) {
-        paginatedUsers = users.slice(index + 1);
+    // Proper type-aware sorting (date / number / string)
+    const dir = sortOrder === "asc" ? 1 : -1;
+    users.sort((a: any, b: any) => {
+      if (sortBy === "createdAt" || sortBy === "updatedAt" || sortBy === "lastActiveAt") {
+        const tA = a[sortBy] ? new Date(a[sortBy]).getTime() : 0;
+        const tB = b[sortBy] ? new Date(b[sortBy]).getTime() : 0;
+        return (tA - tB) * dir;
       }
+      if (sortBy === "credits") {
+        const nA = Number(a.credits) || 0;
+        const nB = Number(b.credits) || 0;
+        return (nA - nB) * dir;
+      }
+      if (sortBy === "dailyUses") {
+        return (a.quota.dailyUsesUsed - b.quota.dailyUsesUsed) * dir;
+      }
+      if (sortBy === "totalUses") {
+        return (a.quota.totalUses - b.quota.totalUses) * dir;
+      }
+      if (sortBy === "storageUsedBytes") {
+        return (a.quota.storageUsedBytes - b.quota.storageUsedBytes) * dir;
+      }
+      const sA = String(a[sortBy] || a.name || a.email || "").toLowerCase();
+      const sB = String(b[sortBy] || b.name || b.email || "").toLowerCase();
+      return sA.localeCompare(sB) * dir;
+    });
+
+    const filteredTotal = users.length;
+    let sliceStart = 0;
+    if (lastId) {
+      const idx = users.findIndex((u: any) => u.uid === lastId);
+      if (idx !== -1) sliceStart = idx + 1;
     }
 
-    const totalCount = paginatedUsers.length;
-    paginatedUsers = paginatedUsers.slice(0, limit);
-
-    if (paginatedUsers.length === limit && totalCount > limit) {
-      nextLastId = paginatedUsers[paginatedUsers.length - 1].uid;
-    }
+    const paginatedUsers = users.slice(sliceStart, sliceStart + limit);
+    const hasMore = sliceStart + limit < filteredTotal;
+    const nextLastId = hasMore && paginatedUsers.length > 0 ? paginatedUsers[paginatedUsers.length - 1].uid : "";
 
     return NextResponse.json({
       success: true,
       users: paginatedUsers,
-      total: users.length,
+      total: filteredTotal,
+      exactPlatformUsers,
+      truncated: !roleFilter && !statusFilter && !tierFilter && exactPlatformUsers > snapshot.size,
       nextLastId,
     });
   } catch (error: any) {
     console.error("GET users error:", error);
-    return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 });
+    const quotaHit = isQuotaExceededError(error);
+    return NextResponse.json(
+      {
+        error: quotaHit
+          ? "Firestore daily quota exceeded (RESOURCE_EXHAUSTED)."
+          : "Failed to fetch users",
+      },
+      { status: quotaHit ? 429 : 500 }
+    );
   }
 }
 
-// POST: Execute bulk operations with partial success tracking & audit logs
 export async function POST(req: NextRequest) {
   const startTime = Date.now();
   const requestId = `req_${Math.random().toString(36).substring(2, 10)}`;
@@ -162,23 +176,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { role: adminRole, canWrite, permissions } = await getAdminRoleAndClearance(user.uid, user.email);
-    if (!canWrite) {
-      return NextResponse.json({ error: "Permission Denied: Read Only role cannot perform write operations." }, { status: 403 });
+    const adminCtx = await getAdminContext(user.uid, user.email);
+    if (!adminCtx.isAuthorized || !adminCtx.canWrite) {
+      return NextResponse.json(
+        { error: "Permission Denied: Write access required." },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();
-    const { userIds, action, payload, reason = "Bulk operations via Admin Panel" } = body;
+    const { userIds, action, payload, reason = "Bulk operation via Admin Panel" } = body;
 
-    if (!userIds || !Array.isArray(userIds) || userIds.length === 0) {
+    if (!Array.isArray(userIds) || userIds.length === 0) {
       return NextResponse.json({ error: "Missing or invalid userIds" }, { status: 400 });
     }
-
-    if (!action) {
+    if (!action || typeof action !== "string") {
       return NextResponse.json({ error: "Missing action" }, { status: 400 });
     }
 
-    // Enforce action-specific permission checks
+    const { permissions } = adminCtx;
     if (action === "delete" && !permissions.super_admin) {
       return NextResponse.json({ error: "Permission Denied: Only Owners and Super Admins can delete users." }, { status: 403 });
     }
@@ -189,17 +205,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Permission Denied: Only Support and Admins can modify quotas/credits." }, { status: 403 });
     }
 
+    let addCredits = 0;
+    if (action === "grant_credits") {
+      addCredits = parseInt(String(payload?.credits ?? ""), 10);
+      if (!Number.isFinite(addCredits) || addCredits <= 0) {
+        return NextResponse.json({ error: "Credits amount must be a positive integer." }, { status: 400 });
+      }
+    }
+
     const results = {
       successCount: 0,
       failureCount: 0,
       errors: [] as { userId: string; error: string }[],
-      retriableIds: [] as string[]
+      retriableIds: [] as string[],
     };
 
     const userAgent = req.headers.get("user-agent") || "unknown";
-    const ipAddress = req.headers.get("x-forwarded-for") || "127.0.0.1";
+    const ipAddress = req.headers.get("x-forwarded-for") || "server";
+    const todayStr = getUTCOfToday();
+    const quotaSettings = await getQuotaLimitsSettings().catch(() => null);
 
-    // Process each user individually to support partial success
     for (const targetUid of userIds) {
       try {
         const userRef = adminDb.collection("users").doc(targetUid);
@@ -212,63 +237,128 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        const userData = userSnap.data();
-        const beforeValues = { ...userData };
+        const userData = userSnap.data() || {};
         const afterValues: Record<string, any> = {};
+        const changedFields: { field: string; before: unknown; after: unknown }[] = [];
 
-        // Perform specific action
         if (action === "suspend") {
           afterValues.status = "suspended";
+          changedFields.push({ field: "status", before: userData.status || "active", after: "suspended" });
         } else if (action === "unsuspend") {
           afterValues.status = "active";
+          changedFields.push({ field: "status", before: userData.status || "active", after: "active" });
         } else if (action === "upgrade") {
-          afterValues.subscriptionTier = payload?.tier || "pro";
+          const targetTier = payload?.tier === "enterprise" ? "enterprise" : "pro";
+          afterValues.subscriptionTier = targetTier;
+          afterValues.tier = targetTier;
           afterValues.subscriptionStatus = "active";
+          changedFields.push({
+            field: "subscriptionTier",
+            before: userData.subscriptionTier || userData.tier || "free",
+            after: targetTier,
+          });
+          await safeRedisDel(`user:tier:${targetUid}`);
         } else if (action === "downgrade") {
           afterValues.subscriptionTier = "free";
+          afterValues.tier = "free";
           afterValues.subscriptionStatus = "none";
+          changedFields.push({
+            field: "subscriptionTier",
+            before: userData.subscriptionTier || userData.tier || "free",
+            after: "free",
+          });
+          await safeRedisDel(`user:tier:${targetUid}`);
         } else if (action === "grant_credits") {
-          const addCredits = parseInt(payload?.credits || "0");
-          afterValues.credits = FieldValue.increment(addCredits);
+          const prevCredits = Number(userData.credits) || 0;
+          const nextCredits = prevCredits + addCredits;
+          afterValues.credits = nextCredits;
+          changedFields.push({ field: "credits", before: prevCredits, after: nextCredits });
+
+          const currentBalances = { ...(userData.quotaBalances || {}) };
+          const aiBal = currentBalances.ai_credits;
+          if (aiBal && aiBal.limit !== "unlimited") {
+            const oldLimit = Number(aiBal.limit) || 0;
+            const newLimit = oldLimit + addCredits;
+            currentBalances.ai_credits = { ...aiBal, limit: newLimit };
+            afterValues.quotaBalances = currentBalances;
+            changedFields.push({ field: "quotaBalances.ai_credits.limit", before: oldLimit, after: newLimit });
+          }
         } else if (action === "reset_quota") {
+          const prevUsed = userData.dailyUsage ?? userData.dailyUsageCount ?? 0;
+          const updatedBalances = { ...(userData.quotaBalances || {}) };
+          for (const key of Object.keys(updatedBalances)) {
+            updatedBalances[key] = {
+              ...updatedBalances[key],
+              used: 0,
+              resetAt: getNextUTCMidnightISO(),
+            };
+          }
+          if (quotaSettings) {
+            const normalized = normalizeUserQuota(userData, quotaSettings, todayStr);
+            if (!updatedBalances.daily_uses) {
+              updatedBalances.daily_uses = {
+                used: 0,
+                limit: normalized.dailyUsesLimit,
+                unlimited: normalized.dailyUsesLimit === "unlimited",
+                resetAt: getNextUTCMidnightISO(),
+              };
+            }
+          }
+          afterValues.quotaBalances = updatedBalances;
+          afterValues.dailyUsage = 0;
           afterValues.dailyUsageCount = 0;
+          afterValues.lastUsageDate = todayStr;
+          afterValues.dailyUsageDate = todayStr;
+          afterValues.resetAt = Timestamp.fromDate(new Date(getNextUTCMidnightISO()));
+          changedFields.push({ field: "dailyUsage", before: prevUsed, after: 0 });
+          await safeRedisDel(`user:usage:${targetUid}`);
         } else if (action === "assign_tags") {
-          const tagsToAdd = payload?.tags || [];
-          afterValues.tags = FieldValue.arrayUnion(...tagsToAdd);
+          const tagsToAdd = Array.isArray(payload?.tags) ? payload.tags : [];
+          const prevTags = Array.isArray(userData.tags) ? userData.tags : [];
+          const mergedTags = Array.from(new Set([...prevTags, ...tagsToAdd]));
+          afterValues.tags = mergedTags;
+          changedFields.push({ field: "tags", before: prevTags, after: mergedTags });
         } else if (action === "toggle_features") {
           const flags = payload?.flags || {};
-          afterValues.featureFlags = {
-            ...(userData?.featureFlags || {}),
-            ...flags
-          };
+          const prevFlags = userData.featureFlags || {};
+          const mergedFlags = { ...prevFlags, ...flags };
+          afterValues.featureFlags = mergedFlags;
+          changedFields.push({ field: "featureFlags", before: prevFlags, after: mergedFlags });
         } else if (action === "delete") {
-          // Hard delete
           await userRef.delete();
+          await safeRedisDel(`user:tier:${targetUid}`);
+          await safeRedisDel(`user:usage:${targetUid}`);
+          try {
+            await adminAuth.deleteUser(targetUid);
+          } catch (authErr: any) {
+            if (authErr?.code !== "auth/user-not-found") {
+              console.warn(`[admin/users] Could not delete Auth user ${targetUid}:`, authErr?.message);
+            }
+          }
           results.successCount++;
 
-          // Log Audit for Delete
-          await adminDb.collection("admin_audit_logs").add({
-            id: adminDb.collection("admin_audit_logs").doc().id,
+          await writeAdminAuditLog({
             correlationId,
             requestId,
             adminUid: user.uid,
             adminEmail: user.email || "unknown",
             targetUid,
-            targetEmail: userData?.email || "unknown",
+            targetEmail: userData.email || undefined,
             action: "DELETE_USER",
             sourceModule: "Bulk Table",
             changedFields: [{ field: "account", before: "exists", after: "deleted" }],
             executionDurationMs: Date.now() - startTime,
-            status: "success",
             reason,
             ipAddress,
             userAgent,
-            timestamp: FieldValue.serverTimestamp(),
           });
+          continue;
+        } else {
+          results.failureCount++;
+          results.errors.push({ userId: targetUid, error: `Unsupported action: ${action}` });
           continue;
         }
 
-        // Apply changes
         afterValues.updatedAt = FieldValue.serverTimestamp();
         afterValues.version = FieldValue.increment(1);
         afterValues.lastUpdatedBy = user.email || user.uid;
@@ -276,34 +366,21 @@ export async function POST(req: NextRequest) {
         await userRef.update(afterValues);
         results.successCount++;
 
-        // Audit Log Generation
-        const changedFields = Object.keys(afterValues)
-          .filter(k => k !== "updatedAt" && k !== "version" && k !== "lastUpdatedBy")
-          .map(k => ({
-            field: k,
-            before: beforeValues[k] !== undefined ? beforeValues[k] : null,
-            after: afterValues[k]
-          }));
-
-        await adminDb.collection("admin_audit_logs").add({
-          id: adminDb.collection("admin_audit_logs").doc().id,
+        await writeAdminAuditLog({
           correlationId,
           requestId,
           adminUid: user.uid,
           adminEmail: user.email || "unknown",
           targetUid,
-          targetEmail: userData?.email || "unknown",
+          targetEmail: userData.email || undefined,
           action: `BULK_${action.toUpperCase()}`,
           sourceModule: "Bulk Table",
           changedFields,
           executionDurationMs: Date.now() - startTime,
-          status: "success",
           reason,
           ipAddress,
           userAgent,
-          timestamp: FieldValue.serverTimestamp(),
         });
-
       } catch (userErr: any) {
         results.failureCount++;
         results.errors.push({ userId: targetUid, error: userErr.message || "Failed to update user" });
@@ -314,9 +391,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       correlationId,
-      results
+      results,
     });
-
   } catch (error: any) {
     console.error("Bulk operations failed:", error);
     return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });

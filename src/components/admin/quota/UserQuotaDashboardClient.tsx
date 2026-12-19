@@ -281,7 +281,7 @@ export function UserQuotaDashboardClient() {
     setBulkConfirmText("");
     setBulkErrors([]);
     setBulkRetriableIds([]);
-    setBulkPayload({});
+    setBulkPayload(action === "upgrade" ? { tier: "pro" } : {});
     setShowBulkModal(true);
   };
 
@@ -375,22 +375,30 @@ export function UserQuotaDashboardClient() {
       return;
     }
 
-    const csvData = users.map(u => ({
-      UID: u.uid,
-      Name: u.displayName || "N/A",
-      Email: u.email,
-      Role: u.role || "user",
-      SubscriptionTier: u.subscriptionTier,
-      SubscriptionStatus: u.subscriptionStatus,
-      CreditsRemaining: u.credits,
-      DailyAICreditsMax: u.maxDailyAICredits || 0,
-      DailyAICreditsUsed: u.dailyUsageCount || 0,
-      StorageUsedMB: (u.storageUsedBytes / (1024 * 1024)).toFixed(2),
-      StorageMaxMB: (u.maxStorageBytes / (1024 * 1024)).toFixed(2),
-      Status: u.status || "active",
-      Country: u.country || "N/A",
-      JoinedDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "N/A"
-    }));
+    const csvData = users.map(u => {
+      const q = u.quota || {};
+      const storageUsed = q.storageUsedBytes ?? u.storageUsedBytes ?? 0;
+      const storageLimit = q.storageLimitBytes === "unlimited" ? "unlimited" : ((q.storageLimitBytes ?? u.maxStorageBytes ?? 0) / (1024 * 1024)).toFixed(2);
+      return {
+        UID: u.uid,
+        Name: u.displayName || u.name || "N/A",
+        Email: u.email || "N/A",
+        Role: u.role || "user",
+        SubscriptionTier: u.subscriptionTier || "free",
+        SubscriptionStatus: u.subscriptionStatus || "none",
+        DailyUsesUsed: q.dailyUsesUsed ?? u.dailyUsageCount ?? 0,
+        DailyUsesMax: q.dailyUsesLimit ?? "—",
+        AICreditsUsed: q.aiCreditsUsed ?? 0,
+        AICreditsMax: q.aiCreditsLimit ?? "—",
+        TotalUses: q.totalUses ?? u.totalUsage ?? 0,
+        CreditsRemaining: u.credits ?? 0,
+        StorageUsedMB: (storageUsed / (1024 * 1024)).toFixed(2),
+        StorageMaxMB: storageLimit,
+        Status: u.status || "active",
+        Country: u.country || "N/A",
+        JoinedDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "N/A",
+      };
+    });
 
     const csvString = Papa.unparse(csvData);
     const blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
@@ -419,15 +427,35 @@ export function UserQuotaDashboardClient() {
   // Aggregated Stat computations
   const statsList = useMemo(() => {
     if (!analytics) return [];
+    const revenueEntries = analytics.revenueByCurrency
+      ? Object.entries(analytics.revenueByCurrency as Record<string, number>)
+      : [];
+    const revenueText =
+      revenueEntries.length > 0
+        ? revenueEntries
+            .map(([curr, amt]) => {
+              try {
+                return new Intl.NumberFormat(curr === "INR" ? "en-IN" : "en-US", {
+                  style: "currency",
+                  currency: curr,
+                  maximumFractionDigits: 2,
+                }).format(Number(amt) || 0);
+              } catch {
+                return `${curr} ${(Number(amt) || 0).toFixed(2)}`;
+              }
+            })
+            .join(" · ")
+        : "₹0";
+
     return [
-      { label: "Total Users", value: analytics.totalUsers, desc: "Platform total accounts", icon: Users, color: "text-purple-400" },
-      { label: "Active Today", value: analytics.activeUsersToday, desc: "Users active in last 24h", icon: Activity, color: "text-emerald-500" },
-      { label: "Monthly Active", value: analytics.monthlyActiveUsers, desc: "MAU active in last 30d", icon: Clock, color: "text-blue-400" },
-      { label: "Suspended", value: analytics.suspendedUsers, desc: "Accounts blocked", icon: AlertTriangle, color: "text-error" },
-      { label: "Pro Subscriptions", value: analytics.proUsers, desc: "Active Pro tier members", icon: Sparkles, color: "text-indigo-400" },
-      { label: "Enterprise Seats", value: analytics.enterpriseUsers, desc: "Managed enterprise seats", icon: Shield, color: "text-purple-500" },
-      { label: "Storage Consumed", value: `${(analytics.storageUsedBytes / (1024 * 1024 * 1024)).toFixed(2)} GB`, desc: "Aggregate R2 storage", icon: Database, color: "text-zinc-400" },
-      { label: "Revenue Summary", value: `$${analytics.revenueSummary?.toLocaleString()}`, desc: "Aggregate subscription cash flow", icon: TrendingUp, color: "text-emerald-400" }
+      { label: "Total Users", value: (Number(analytics.totalUsers) || 0).toLocaleString(), desc: "Platform total accounts", icon: Users, color: "text-purple-400" },
+      { label: "Active Today", value: (Number(analytics.activeUsersToday) || 0).toLocaleString(), desc: "Active in last 24h", icon: Activity, color: "text-emerald-500" },
+      { label: "Monthly Active", value: (Number(analytics.monthlyActiveUsers) || 0).toLocaleString(), desc: "MAU active in last 30d", icon: Clock, color: "text-blue-400" },
+      { label: "Suspended", value: (Number(analytics.suspendedUsers) || 0).toLocaleString(), desc: "Accounts blocked", icon: AlertTriangle, color: "text-error" },
+      { label: "Pro Subscriptions", value: (Number(analytics.proUsers) || 0).toLocaleString(), desc: "Active Pro members", icon: Sparkles, color: "text-indigo-400" },
+      { label: "Enterprise Seats", value: (Number(analytics.enterpriseUsers) || 0).toLocaleString(), desc: "Managed enterprise accounts", icon: Shield, color: "text-purple-500" },
+      { label: "Storage Consumed", value: `${((Number(analytics.storageUsedBytes) || 0) / (1024 * 1024 * 1024)).toFixed(2)} GB`, desc: "Summed user storage", icon: Database, color: "text-zinc-400" },
+      { label: "Revenue (7d)", value: revenueText, desc: `${Number(analytics.paidTransactions) || 0} paid transactions`, icon: TrendingUp, color: "text-emerald-400" },
     ];
   }, [analytics]);
 
@@ -490,26 +518,26 @@ export function UserQuotaDashboardClient() {
       {activeTab === "users" && (
         <>
           {/* Quick Statistics Overview Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {loadingAnalytics ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-32 rounded-2xl bg-card/30 border border-white/[0.04] p-6 space-y-4 animate-pulse">
-                  <div className="h-4 bg-muted/60 rounded w-1/3" />
-                  <div className="h-8 bg-muted/60 rounded w-1/2" />
+              Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-28 rounded-2xl bg-card/30 border border-border/60 p-5 space-y-3 animate-pulse">
+                  <div className="h-3.5 bg-muted/60 rounded w-1/3" />
+                  <div className="h-7 bg-muted/60 rounded w-1/2" />
                   <div className="h-3 bg-muted/60 rounded w-2/3" />
                 </div>
               ))
             ) : (
-              statsList.slice(0, 4).map((stat, i) => {
+              statsList.map((stat, i) => {
                 const Icon = stat.icon;
                 return (
-                  <GlassCard key={i} className="p-6 border-white/[0.04] bg-card/30 flex flex-col justify-between" hover={false}>
+                  <GlassCard key={i} className="p-5 border-border/60 bg-card/30 flex flex-col justify-between" hover={false}>
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{stat.label}</span>
-                      <Icon className={`h-5 w-5 ${stat.color}`} />
+                      <Icon className={`h-4 w-4 ${stat.color}`} />
                     </div>
                     <div>
-                      <h3 className="text-2xl font-black mt-4 text-foreground tracking-tight">{stat.value}</h3>
+                      <h3 className="text-2xl font-black mt-3 text-foreground tracking-tight truncate" title={String(stat.value)}>{stat.value}</h3>
                       <p className="text-[10.5px] text-muted-foreground mt-1 leading-relaxed">{stat.desc}</p>
                     </div>
                   </GlassCard>
@@ -644,6 +672,9 @@ export function UserQuotaDashboardClient() {
                 <div className="h-4 w-px bg-white/[0.08]" />
 
                 <div className="flex flex-wrap gap-2 flex-1">
+                  <Button variant="ghost" size="sm" onClick={() => initiateBulkAction("reset_quota")} className="hover:text-emerald-400">
+                    Reset Quota
+                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => initiateBulkAction("grant_credits")} className="hover:text-purple-400">
                     Grant Credits
                   </Button>
@@ -700,14 +731,19 @@ export function UserQuotaDashboardClient() {
                         {sortBy === "subscriptionTier" && (sortOrder === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
                       </div>
                     </th>
-                    <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort("credits")}>
+                    <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort("dailyUses")}>
                       <div className="flex items-center gap-1.5">
-                        <span>Credits</span>
-                        {sortBy === "credits" && (sortOrder === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+                        <span>Daily Uses</span>
+                        {sortBy === "dailyUses" && (sortOrder === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
                       </div>
                     </th>
-                    <th className="p-4">Daily AICredits</th>
-                    <th className="p-4">Storage Used</th>
+                    <th className="p-4">AI Credits</th>
+                    <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort("storageUsedBytes")}>
+                      <div className="flex items-center gap-1.5">
+                        <span>Storage Used</span>
+                        {sortBy === "storageUsedBytes" && (sortOrder === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+                      </div>
+                    </th>
                     <th className="p-4 cursor-pointer hover:text-foreground" onClick={() => handleSort("status")}>
                       <div className="flex items-center gap-1.5">
                         <span>Status</span>
@@ -757,7 +793,17 @@ export function UserQuotaDashboardClient() {
                     </tr>
                   ) : (
                     users.map((u) => {
-                      const storagePct = u.maxStorageBytes ? Math.min(100, Math.round((u.storageUsedBytes / u.maxStorageBytes) * 100)) : 0;
+                      const q = u.quota || {};
+                      const storageUsed = q.storageUsedBytes ?? u.storageUsedBytes ?? 0;
+                      const storageMax = q.storageLimitBytes === "unlimited" ? null : (q.storageLimitBytes ?? u.maxStorageBytes ?? 0);
+                      const storagePct = storageMax && storageMax > 0 ? Math.min(100, Math.round((storageUsed / storageMax) * 100)) : 0;
+                      const initials = (u.displayName || u.name || u.email || "U")
+                        .split(/[\s@._-]+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((s: string) => s[0])
+                        .join("")
+                        .toUpperCase();
                       return (
                         <tr
                           key={u.uid}
@@ -774,17 +820,23 @@ export function UserQuotaDashboardClient() {
                           </td>
                           <td className="p-4">
                             <div className="flex items-center gap-3">
-                              <img
-                                src={u.photoURL || `https://api.dicebear.com/7.x/adventurer/svg?seed=${u.displayName || "utool"}`}
-                                alt={u.displayName || "User"}
-                                className="h-9 w-9 rounded-full bg-muted/60 shrink-0 border border-white/[0.04]"
-                              />
+                              {u.photoURL ? (
+                                <img
+                                  src={u.photoURL}
+                                  alt={u.displayName || u.name || "User"}
+                                  className="h-9 w-9 rounded-full bg-muted/60 shrink-0 border border-white/[0.04] object-cover"
+                                />
+                              ) : (
+                                <div className="h-9 w-9 rounded-full bg-primary/15 text-primary border border-primary/20 shrink-0 flex items-center justify-center text-xs font-extrabold">
+                                  {initials || "U"}
+                                </div>
+                              )}
                               <div className="overflow-hidden">
                                 <span className="font-bold text-foreground truncate block leading-snug group-hover:text-purple-400 transition-colors">
-                                  {u.displayName || "N/A"}
+                                  {u.displayName || u.name || "Unnamed User"}
                                 </span>
                                 <span className="text-xs text-muted-foreground truncate block font-medium">
-                                  {u.email}
+                                  {u.email || u.uid}
                                 </span>
                               </div>
                             </div>
@@ -811,18 +863,23 @@ export function UserQuotaDashboardClient() {
                             </span>
                           </td>
                           <td className="p-4">
-                            <span className="font-bold font-mono">{u.credits?.toLocaleString() ?? 0}</span>
+                            <span className="font-bold font-mono text-xs">
+                              {q.dailyUsesUsed ?? u.dailyUsageCount ?? 0} / {q.dailyUsesLimit === "unlimited" ? "∞" : (q.dailyUsesLimit ?? 5)}
+                            </span>
+                            <span className="block text-[10px] text-muted-foreground font-mono">
+                              Total: {q.totalUses ?? u.totalUsage ?? 0}
+                            </span>
                           </td>
                           <td className="p-4">
-                            <span className="font-bold text-xs text-muted-foreground leading-none">
-                              {u.dailyUsageCount || 0} / <span className="font-mono text-[10px]">{u.maxDailyAICredits || 3}</span>
+                            <span className="font-bold text-xs text-muted-foreground font-mono leading-none">
+                              {q.aiCreditsUsed ?? 0} / {q.aiCreditsLimit === "unlimited" ? "∞" : (q.aiCreditsLimit ?? 0)}
                             </span>
                           </td>
                           <td className="p-4">
                             <div className="w-24">
                               <div className="flex justify-between text-[10px] text-muted-foreground mb-1 leading-none font-mono">
-                                <span>{(u.storageUsedBytes / (1024 * 1024)).toFixed(0)} MB</span>
-                                <span>{storagePct}%</span>
+                                <span>{(storageUsed / (1024 * 1024)).toFixed(1)} MB</span>
+                                <span>{storageMax ? `${storagePct}%` : "∞"}</span>
                               </div>
                               <div className="h-1 bg-muted/60 rounded-full overflow-hidden">
                                 <div className="h-full bg-purple-500 rounded-full" style={{ width: `${storagePct}%` }} />

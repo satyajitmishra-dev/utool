@@ -45,17 +45,21 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
   const [usageTransactions, setUsageTransactions] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [supportTickets, setSupportTickets] = useState<any[]>([]);
+  const [authInfo, setAuthInfo] = useState<any>(null);
 
   // Form Editing States (with rollback snapshot)
   const [editNotes, setEditNotes] = useState("");
   const [editTags, setEditTags] = useState<string[]>([]);
   const [newTagInput, setNewTagInput] = useState("");
   const [quotaCredits, setQuotaCredits] = useState(0);
-  const [quotaDailyAI, setQuotaDailyAI] = useState(3);
+  const [quotaDailyUses, setQuotaDailyUses] = useState(5);
+  const [quotaDailyAI, setQuotaDailyAI] = useState(50);
   const [quotaMonthly, setQuotaMonthly] = useState(100);
   const [quotaStorageGB, setQuotaStorageGB] = useState(1);
   const [quotaConcurrency, setQuotaConcurrency] = useState(1);
   const [quotaSeats, setQuotaSeats] = useState(1);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+  const [resettingQuota, setResettingQuota] = useState(false);
   
   // Feature flags
   const [flags, setFlags] = useState({
@@ -89,18 +93,22 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
       const data = await res.json();
       if (data.success) {
         setUserProfile(data.profile);
+        setAuthInfo(data.authInfo || null);
         setInvoices(data.invoices || []);
         setUsageTransactions(data.usageTransactions || []);
         setAuditLogs(data.auditLogs || []);
         setSupportTickets(data.supportTickets || []);
 
+        const q = data.profile.quota || {};
         // Sync form states
         setEditNotes(data.profile.internalNotes || "");
         setEditTags(data.profile.tags || []);
         setQuotaCredits(data.profile.credits || 0);
-        setQuotaDailyAI(data.profile.maxDailyAICredits || 3);
+        setQuotaDailyUses(typeof q.dailyUsesLimit === "number" ? q.dailyUsesLimit : 5);
+        setQuotaDailyAI(typeof q.aiCreditsLimit === "number" ? q.aiCreditsLimit : (data.profile.maxDailyAICredits || 50));
         setQuotaMonthly(data.profile.maxMonthlyCredits || 100);
-        setQuotaStorageGB(Math.round(data.profile.maxStorageBytes / (1024 * 1024 * 1024)) || 1);
+        const bytesLimit = typeof q.storageLimitBytes === "number" ? q.storageLimitBytes : (data.profile.maxStorageBytes || 0);
+        setQuotaStorageGB(bytesLimit > 0 ? Math.max(1, Math.round(bytesLimit / (1024 * 1024 * 1024))) : 1);
         setQuotaConcurrency(data.profile.maxConcurrentJobs || 1);
         setQuotaSeats(data.profile.maxTeamSeats || 1);
         setFlags(data.profile.featureFlags || {
@@ -200,6 +208,7 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
     try {
       const updates = customPayload || {
         credits: quotaCredits,
+        maxDailyUses: quotaDailyUses,
         maxDailyAICredits: quotaDailyAI,
         maxMonthlyCredits: quotaMonthly,
         maxStorageBytes: quotaStorageGB * 1024 * 1024 * 1024,
@@ -289,115 +298,194 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
     }
   };
 
-  // Force sessions logout
-  const handleForceLogoutAll = () => {
-    toast.success("Forced session cookies expiry and terminated active sessions.");
-    // Simulate notes update and increase security flags
-    handleSaveSettings({
-      internalNotes: editNotes + "\n[System Logs: Admin forced session logout on all devices due to security audit.]",
-      warningCount: (userProfile?.warningCount || 0) + 1
-    });
+  // Real Firebase Auth session token revocation
+  const handleForceLogoutAll = async () => {
+    if (!isOnline || !userId) {
+      toast.error("Write operations are disabled while offline.");
+      return;
+    }
+    setRevokingSessions(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "force_logout",
+          reason: "Admin revoked all active Firebase Auth refresh tokens.",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to revoke sessions");
+      toast.success(data.message || "Refresh tokens revoked.");
+      loadUserData();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to revoke sessions");
+    } finally {
+      setRevokingSessions(false);
+    }
   };
 
-  // Interactive SVG charts rendering logic
+  const handleResetUserQuota = async () => {
+    if (!isOnline || !userId) return;
+    setResettingQuota(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset_quota",
+          reason: "Admin reset user daily quota from drawer.",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to reset quota");
+      toast.success("Daily quota reset to 0.");
+      loadUserData();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to reset quota");
+    } finally {
+      setResettingQuota(false);
+    }
+  };
+
+  // Real usage charts aggregated from user's actual usage_logs / usage_transactions
   const renderUsageCharts = () => {
-    // Generate mock usage values if transactions are low
-    const chartPoints = Array.from({ length: 15 }).map((_, i) => {
-      const day = i * 2 + 1;
-      const creditsBurn = Math.floor(Math.random() * 40) + 5;
-      return { day, value: creditsBurn };
+    const now = new Date();
+    const dayKeys: string[] = [];
+    for (let i = 14; i >= 0; i--) {
+      const d = new Date(now);
+      d.setUTCDate(d.getUTCDate() - i);
+      dayKeys.push(d.toISOString().split("T")[0]);
+    }
+
+    const dailyCounts: Record<string, number> = {};
+    dayKeys.forEach((k) => (dailyCounts[k] = 0));
+
+    const toolCounts: Record<string, { name: string; count: number; failed: number }> = {};
+
+    usageTransactions.forEach((tx: any) => {
+      if (tx.timestamp) {
+        const dKey = new Date(tx.timestamp).toISOString().split("T")[0];
+        if (dKey in dailyCounts) {
+          dailyCounts[dKey] += Number(tx.creditsUsed) || 1;
+        }
+      }
+      const key = tx.toolId || "unknown";
+      if (!toolCounts[key]) {
+        toolCounts[key] = { name: tx.toolName || key, count: 0, failed: 0 };
+      }
+      toolCounts[key].count++;
+      if (tx.status === "failed") toolCounts[key].failed++;
     });
 
-    const maxVal = Math.max(...chartPoints.map(p => p.value));
+    const chartPoints = dayKeys.map((date) => ({ date, value: dailyCounts[date] }));
+    const totalWindowUnits = chartPoints.reduce((acc, p) => acc + p.value, 0);
+    const maxVal = Math.max(...chartPoints.map((p) => p.value), 1);
     const width = 450;
     const height = 150;
-    const padding = 20;
+    const padding = 22;
 
-    // Line chart coordinates
     const pointsString = chartPoints
       .map((p, idx) => {
-        const x = padding + (idx * (width - padding * 2)) / (chartPoints.length - 1);
+        const x = padding + (idx * (width - padding * 2)) / Math.max(chartPoints.length - 1, 1);
         const y = height - padding - (p.value * (height - padding * 2)) / maxVal;
         return `${x},${y}`;
       })
       .join(" ");
 
-    // Gradient area path
     const pathArea = `M ${padding},${height - padding} L ${pointsString} L ${width - padding},${height - padding} Z`;
+
+    const toolBars = Object.values(toolCounts).sort((a, b) => b.count - a.count).slice(0, 8);
+    const maxToolCount = Math.max(...toolBars.map((t) => t.count), 1);
+    const barColors = ["bg-purple-500", "bg-indigo-500", "bg-pink-500", "bg-blue-400", "bg-emerald-500"];
 
     return (
       <div className="space-y-6 pt-2">
+        {/* Live Quota Snapshot */}
+        {userProfile?.quota && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">Daily Uses</span>
+              <span className="font-mono font-black text-foreground text-base">
+                {userProfile.quota.dailyUsesUsed} / {userProfile.quota.dailyUsesLimit === "unlimited" ? "∞" : userProfile.quota.dailyUsesLimit}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">AI Credits</span>
+              <span className="font-mono font-black text-purple-400 text-base">
+                {userProfile.quota.aiCreditsUsed} / {userProfile.quota.aiCreditsLimit === "unlimited" ? "∞" : userProfile.quota.aiCreditsLimit}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground block">Lifetime Runs</span>
+              <span className="font-mono font-black text-foreground text-base">{userProfile.quota.totalUses}</span>
+            </div>
+          </div>
+        )}
+
         <GlassCard className="p-6 border-white/[0.04] bg-card/25 space-y-4" hover={false}>
           <div className="flex justify-between items-center leading-none">
-            <h4 className="text-xs font-black uppercase tracking-wider text-purple-400">Daily Credits Burn (Last 30 Days)</h4>
-            <span className="text-[10px] text-muted-foreground font-mono">Aggregated daily count</span>
+            <h4 className="text-xs font-black uppercase tracking-wider text-purple-400">Daily Activity (Last 15 Days)</h4>
+            <span className="text-[10px] text-muted-foreground font-mono">{totalWindowUnits} units logged</span>
           </div>
 
-          <div className="relative pt-2">
-            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible">
-              <defs>
-                <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(238, 75%, 57%)" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="hsl(238, 75%, 57%)" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              
-              {/* Grid Lines */}
-              <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="rgba(255,255,255,0.06)" />
-              <line x1={padding} y1={height / 2} x2={width - padding} y2={height / 2} stroke="rgba(255,255,255,0.03)" strokeDasharray="3" />
-              <line x1={padding} y1={padding} x2={width - padding} y2={padding} stroke="rgba(255,255,255,0.03)" strokeDasharray="3" />
-
-              {/* Gradient Area Fill */}
-              <path d={pathArea} fill="url(#chartGrad)" />
-
-              {/* Line */}
-              <polyline fill="none" stroke="hsl(var(--color-primary))" strokeWidth="2.5" points={pointsString} />
-
-              {/* Circular Dots */}
-              {chartPoints.map((p, idx) => {
-                const x = padding + (idx * (width - padding * 2)) / (chartPoints.length - 1);
-                const y = height - padding - (p.value * (height - padding * 2)) / maxVal;
-                return (
-                  <circle
-                    key={idx}
-                    cx={x}
-                    cy={y}
-                    r="3.5"
-                    fill="hsl(var(--background))"
-                    stroke="hsl(var(--color-primary))"
-                    strokeWidth="2.5"
-                    className="hover:scale-150 transition-transform cursor-pointer"
-                  >
-                    <title>Day {p.day}: {p.value} credits</title>
-                  </circle>
-                );
-              })}
-            </svg>
-          </div>
+          {usageTransactions.length === 0 ? (
+            <div className="py-10 text-center text-xs text-muted-foreground">
+              No usage events recorded for this user yet.
+            </div>
+          ) : (
+            <div className="relative pt-2">
+              <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible text-foreground">
+                <defs>
+                  <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="hsl(252, 82%, 58%)" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="hsl(252, 82%, 58%)" stopOpacity="0.0" />
+                  </linearGradient>
+                </defs>
+                <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="currentColor" strokeOpacity="0.1" />
+                <line x1={padding} y1={padding} x2={width - padding} y2={padding} stroke="currentColor" strokeOpacity="0.06" strokeDasharray="3" />
+                <path d={pathArea} fill="url(#chartGrad)" />
+                <polyline fill="none" stroke="hsl(252, 82%, 58%)" strokeWidth="2.5" points={pointsString} />
+                {chartPoints.map((p, idx) => {
+                  const x = padding + (idx * (width - padding * 2)) / Math.max(chartPoints.length - 1, 1);
+                  const y = height - padding - (p.value * (height - padding * 2)) / maxVal;
+                  return (
+                    <circle key={p.date} cx={x} cy={y} r="3" fill="var(--background)" stroke="hsl(252, 82%, 58%)" strokeWidth="2">
+                      <title>{p.date}: {p.value} units</title>
+                    </circle>
+                  );
+                })}
+              </svg>
+            </div>
+          )}
         </GlassCard>
 
-        {/* Horizontal Bar Chart for Tool Popularity */}
         <GlassCard className="p-6 border-white/[0.04] bg-card/25 space-y-4" hover={false}>
           <h4 className="text-xs font-black uppercase tracking-wider text-purple-400">Tool Executions Distribution</h4>
-          
-          <div className="space-y-3 pt-2">
-            {[
-              { name: "PDF Compressor", count: 48, pct: "80%", color: "bg-purple-500" },
-              { name: "Image Compressor", count: 24, pct: "40%", color: "bg-indigo-500" },
-              { name: "AI Image Generator", count: 18, pct: "30%", color: "bg-pink-500" },
-              { name: "Docx to PDF", count: 8, pct: "13%", color: "bg-blue-400" }
-            ].map((tool, idx) => (
-              <div key={idx} className="space-y-1.5">
-                <div className="flex justify-between text-xs font-bold leading-none">
-                  <span className="text-foreground">{tool.name}</span>
-                  <span className="text-muted-foreground font-mono">{tool.count} times</span>
-                </div>
-                <div className="h-2 bg-muted/65 rounded-full overflow-hidden">
-                  <div className={`h-full ${tool.color} rounded-full`} style={{ width: tool.pct }} />
-                </div>
-              </div>
-            ))}
-          </div>
+          {toolBars.length === 0 ? (
+            <div className="py-6 text-center text-xs text-muted-foreground">
+              No tool executions recorded for this user.
+            </div>
+          ) : (
+            <div className="space-y-3 pt-2">
+              {toolBars.map((tool, idx) => {
+                const pct = `${Math.round((tool.count / maxToolCount) * 100)}%`;
+                return (
+                  <div key={tool.name} className="space-y-1.5">
+                    <div className="flex justify-between text-xs font-bold leading-none">
+                      <span className="text-foreground">{tool.name}</span>
+                      <span className="text-muted-foreground font-mono">
+                        {tool.count} runs{tool.failed > 0 ? ` (${tool.failed} failed)` : ""}
+                      </span>
+                    </div>
+                    <div className="h-2 bg-muted/65 rounded-full overflow-hidden">
+                      <div className={`h-full ${barColors[idx % barColors.length]} rounded-full`} style={{ width: pct }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </GlassCard>
       </div>
     );
@@ -431,11 +519,23 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
             {/* Drawer Header Details */}
             <div className="p-6 border-b border-white/[0.04] bg-muted/15 flex items-start justify-between gap-4">
               <div className="flex items-center gap-4">
-                <img
-                  src={userProfile.photoURL || `https://api.dicebear.com/7.x/adventurer/svg?seed=${userProfile.displayName}`}
-                  alt="avatar"
-                  className="h-14 w-14 rounded-full border border-white/[0.06] bg-card/60"
-                />
+                {userProfile.photoURL ? (
+                  <img
+                    src={userProfile.photoURL}
+                    alt={userProfile.displayName || "User"}
+                    className="h-14 w-14 rounded-full border border-border bg-card/60 object-cover"
+                  />
+                ) : (
+                  <div className="h-14 w-14 rounded-full border border-primary/25 bg-primary/15 text-primary flex items-center justify-center text-lg font-extrabold shrink-0">
+                    {(userProfile.displayName || userProfile.email || "U")
+                      .split(/[\s@._-]+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((s: string) => s[0])
+                      .join("")
+                      .toUpperCase()}
+                  </div>
+                )}
                 <div className="space-y-1">
                   <h2 className="text-lg font-black tracking-tight leading-none text-foreground flex items-center gap-2">
                     {userProfile.displayName || "N/A"}
@@ -531,7 +631,7 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-medium">
                       <div className="flex justify-between border-b border-white/[0.03] pb-2">
                         <span className="text-muted-foreground">Country Origin</span>
-                        <span className="text-foreground font-bold">{userProfile.country || "United States (US)"}</span>
+                        <span className="text-foreground font-bold">{userProfile.country || "Not recorded"}</span>
                       </div>
                       <div className="flex justify-between border-b border-white/[0.03] pb-2">
                         <span className="text-muted-foreground">Registration Date</span>
@@ -618,8 +718,16 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
                         <span className="text-foreground font-mono">{userProfile.subscriptionId || "N/A"}</span>
                       </div>
                       <div>
-                        <span className="text-muted-foreground block text-[10px]">Cycle Status</span>
-                        <span className="text-foreground">Renews Automatically</span>
+                        <span className="text-muted-foreground block text-[10px]">Plan Type</span>
+                        <span className="text-foreground capitalize">
+                          {userProfile.planType === "lifetime"
+                            ? "One-time (Lifetime)"
+                            : userProfile.planType === "monthly"
+                            ? "Monthly Subscription"
+                            : userProfile.subscriptionTier === "free"
+                            ? "Free Tier"
+                            : userProfile.subscriptionStatus || "Active"}
+                        </span>
                       </div>
                     </div>
 
@@ -673,22 +781,37 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/[0.03]">
-                          {invoices.map((inv) => (
-                            <tr key={inv.id} className="hover:bg-white/[0.01]">
-                              <td className="p-3.5 font-mono text-muted-foreground font-bold">{inv.id}</td>
-                              <td className="p-3.5 font-bold font-mono">${(inv.amount / 100).toFixed(2)} {inv.currency}</td>
-                              <td className="p-3.5">
-                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${
-                                  inv.status === "paid" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-error/10 text-error border-error/20"
-                                }`}>
-                                  {inv.status}
-                                </span>
-                              </td>
-                              <td className="p-3.5 font-mono text-muted-foreground">
-                                {inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "N/A"}
-                              </td>
-                            </tr>
-                          ))}
+                          {invoices.map((inv) => {
+                            const curr = String(inv.currency || "INR").toUpperCase();
+                            const formattedAmount = (() => {
+                              try {
+                                return new Intl.NumberFormat(curr === "INR" ? "en-IN" : "en-US", {
+                                  style: "currency",
+                                  currency: curr,
+                                  maximumFractionDigits: 2,
+                                }).format(Number(inv.amount) || 0);
+                              } catch {
+                                return `${curr} ${Number(inv.amount) || 0}`;
+                              }
+                            })();
+                            const isPaid = String(inv.status || "").toLowerCase() === "paid";
+                            return (
+                              <tr key={inv.id} className="hover:bg-white/[0.01]">
+                                <td className="p-3.5 font-mono text-muted-foreground font-bold">{inv.id}</td>
+                                <td className="p-3.5 font-bold font-mono">{formattedAmount}</td>
+                                <td className="p-3.5">
+                                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border ${
+                                    isPaid ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-error/10 text-error border-error/20"
+                                  }`}>
+                                    {inv.status}
+                                  </span>
+                                </td>
+                                <td className="p-3.5 font-mono text-muted-foreground">
+                                  {inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "N/A"}
+                                </td>
+                              </tr>
+                            );
+                          })}
                           {invoices.length === 0 && (
                             <tr>
                               <td colSpan={4} className="p-6 text-center text-muted-foreground font-semibold">No historical invoices registered.</td>
@@ -705,7 +828,35 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
               {activeTab === "quotas" && (
                 <div className="space-y-6">
                   <div className="bg-card border border-white/[0.04] rounded-2xl p-6 space-y-6">
-                    <h3 className="text-xs font-black uppercase tracking-wider text-purple-400">Override Limits Settings</h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-black uppercase tracking-wider text-purple-400">Override Limits Settings</h3>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!isOnline || resettingQuota}
+                        onClick={handleResetUserQuota}
+                        className="rounded-lg text-[11px] h-8"
+                      >
+                        {resettingQuota ? "Resetting..." : "Reset Today's Usage"}
+                      </Button>
+                    </div>
+
+                    {/* Daily tool uses limit */}
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-xs font-bold leading-none">
+                        <label className="text-foreground">Daily Tool Uses Limit</label>
+                        <span className="font-mono text-purple-400">{quotaDailyUses} uses</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="500"
+                        value={quotaDailyUses}
+                        onChange={(e) => setQuotaDailyUses(parseInt(e.target.value, 10))}
+                        disabled={!isOnline}
+                        className="w-full accent-purple-500 h-1 bg-muted rounded-lg appearance-none cursor-pointer"
+                      />
+                    </div>
                     
                     {/* Credit balances input */}
                     <div className="space-y-2">
@@ -868,31 +1019,47 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
                     </div>
                   </div>
 
-                  {/* Active Sessions list */}
+                  {/* Real Firebase Auth Session & Token Info */}
                   <div className="space-y-3">
                     <div className="flex justify-between items-center leading-none">
-                      <h4 className="text-xs font-black uppercase tracking-wider text-purple-400">Active Devices Sessions</h4>
-                      <Button size="sm" variant="outline" disabled={!isOnline} onClick={handleForceLogoutAll} className="rounded-lg text-[10px] h-7 border-white/[0.06] font-bold">
-                        Force Logout All Devices
+                      <h4 className="text-xs font-black uppercase tracking-wider text-purple-400">Firebase Auth Status</h4>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!isOnline || revokingSessions}
+                        onClick={handleForceLogoutAll}
+                        className="rounded-lg text-[10px] h-7 border-white/[0.06] font-bold"
+                      >
+                        {revokingSessions ? "Revoking..." : "Revoke All Sessions"}
                       </Button>
                     </div>
 
-                    <div className="bg-card border border-white/[0.04] rounded-2xl p-5 space-y-4 text-xs">
-                      <div className="flex items-start justify-between border-b border-white/[0.03] pb-3">
-                        <div className="space-y-1">
-                          <span className="font-bold text-foreground">Chrome 120.0 — Windows 11</span>
-                          <span className="text-muted-foreground block font-mono text-[10.5px]">IP: 192.168.1.105 (San Francisco, CA)</span>
-                        </div>
-                        <span className="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-500/20 shrink-0">Current Session</span>
+                    <div className="bg-card border border-white/[0.04] rounded-2xl p-5 space-y-3 text-xs">
+                      <div className="flex items-center justify-between border-b border-white/[0.03] pb-2">
+                        <span className="text-muted-foreground">Auth Account</span>
+                        <span className="font-bold text-foreground">
+                          {authInfo?.exists ? (authInfo.disabled ? "Disabled" : "Active") : "Firestore-only profile"}
+                        </span>
                       </div>
-
-                      <div className="flex items-start justify-between">
-                        <div className="space-y-1">
-                          <span className="font-bold text-foreground">Safari Mobile — iOS 17</span>
-                          <span className="text-muted-foreground block font-mono text-[10.5px]">IP: 73.4.15.90 (Austin, TX)</span>
-                        </div>
-                        <span className="text-muted-foreground text-[10px] shrink-0">Active 2h ago</span>
+                      <div className="flex items-center justify-between border-b border-white/[0.03] pb-2">
+                        <span className="text-muted-foreground">Sign-In Providers</span>
+                        <span className="font-mono text-foreground">{authInfo?.providers?.length ? authInfo.providers.join(", ") : "None"}</span>
                       </div>
+                      <div className="flex items-center justify-between border-b border-white/[0.03] pb-2">
+                        <span className="text-muted-foreground">Last Sign-In</span>
+                        <span className="font-mono text-foreground">
+                          {authInfo?.lastSignInTime ? new Date(authInfo.lastSignInTime).toLocaleString() : "Not recorded"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Tokens Valid After</span>
+                        <span className="font-mono text-foreground">
+                          {authInfo?.tokensValidAfterTime ? new Date(authInfo.tokensValidAfterTime).toLocaleString() : "Default"}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] text-muted-foreground pt-2 border-t border-white/[0.03]">
+                        Firebase Auth does not expose per-device IP/browser session lists. Revoking sessions immediately invalidates all refresh tokens for this account.
+                      </p>
                     </div>
                   </div>
 
@@ -954,6 +1121,32 @@ export function UserDetailsDrawer({ userId, onClose, isOnline }: UserDetailsDraw
                         Update Notes
                       </Button>
                     </div>
+                  </div>
+
+                  {/* Real Support Tickets for this user */}
+                  <div className="bg-card border border-white/[0.04] rounded-2xl p-6 space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-purple-400">
+                      Support Tickets ({supportTickets.length})
+                    </h4>
+                    {supportTickets.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No support tickets linked to this account.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {supportTickets.map((tk) => (
+                          <div key={tk.id} className="p-3 rounded-xl border border-border/60 bg-muted/15 flex items-center justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-bold text-foreground truncate">{tk.subject}</p>
+                              <p className="text-[10.5px] text-muted-foreground">
+                                {tk.category} · {tk.priority} priority
+                              </p>
+                            </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border border-border bg-card shrink-0">
+                              {tk.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Vertically Scrolling Audit Event Timeline */}

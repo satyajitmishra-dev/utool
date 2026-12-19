@@ -3,7 +3,8 @@
 import React, { useContext, useEffect, useState } from "react";
 import { AdContext } from "@/context/AdContext";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, X, Cookie, EyeOff } from "lucide-react";
+import Link from "next/link";
+import { ShieldCheck, X, Cookie } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ConsentBanner() {
@@ -69,8 +70,10 @@ export function ConsentBanner() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed text-justify">
-                We use cookies and identifiers to analyze traffic, personalize advertisements, and enhance your workspace experience. Review our privacy policies for more information.
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                We use essential cookies for sign-in and preferences, plus analytics and Google AdSense cookies on eligible pages. Read our{" "}
+                <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> and{" "}
+                <Link href="/cookies" className="text-primary underline">Cookies Policy</Link>.
               </p>
             </div>
           </div>

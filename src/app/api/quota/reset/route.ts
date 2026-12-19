@@ -6,8 +6,18 @@ import { redis } from "@/lib/redis";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { getNextUTCMidnightISO, getUTCOfToday } from "@/lib/quota/quota-utils";
 import { QuotaResourceType } from "@/lib/quota/quota-types";
+import { writeAdminAuditLog } from "@/lib/admin/helpers";
+
+async function safeRedisDel(key: string) {
+  try {
+    await redis.del(key);
+  } catch (err) {
+    console.warn(`[Quota Reset API] Redis del failed for ${key}:`, err);
+  }
+}
 
 export async function POST(req: NextRequest) {
+  const startTime = Date.now();
   try {
     const user = await getAuthUser();
     if (!user || !(await isAdmin(user.uid))) {
@@ -15,36 +25,48 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { action, targetUid, resource, amount, limits, toolCosts, quotaDisabled, maintenanceMode, tier } = body;
+    const { action, targetUid, resource, amount, limits, toolCosts, quotaDisabled, maintenanceMode, tier, reason } = body;
 
     if (!action) {
       return NextResponse.json({ error: "Missing parameter: action" }, { status: 400 });
     }
 
-    const auditRef = adminDb.collection("admin_audit_logs").doc();
-    const auditData: any = {
-      operatorUid: user.uid,
-      operatorEmail: user.email || "unknown",
-      action,
-      timestamp: FieldValue.serverTimestamp(),
-    };
+    const ipAddress = req.headers.get("x-forwarded-for") || "server";
+    const userAgent = req.headers.get("user-agent") || "unknown";
+    const adminEmail = user.email || "unknown";
 
     // 1. UPDATE GLOBAL SYSTEM CONFIGURATION
     if (action === "update_settings") {
       const configRef = adminDb.collection("system_settings").doc("quota_limits");
-      const updates: any = {};
+      const beforeSnap = await configRef.get();
+      const beforeData = beforeSnap.exists ? beforeSnap.data() || {} : {};
+
+      const updates: Record<string, any> = {};
       if (limits !== undefined) updates.limits = limits;
       if (toolCosts !== undefined) updates.toolCosts = toolCosts;
-      if (quotaDisabled !== undefined) updates.quotaDisabled = quotaDisabled;
-      if (maintenanceMode !== undefined) updates.maintenanceMode = maintenanceMode;
+      if (quotaDisabled !== undefined) updates.quotaDisabled = Boolean(quotaDisabled);
+      if (maintenanceMode !== undefined) updates.maintenanceMode = Boolean(maintenanceMode);
 
       await configRef.set(updates, { merge: true });
+      await safeRedisDel("system:quota_limits");
 
-      // Invalidate Redis Configuration cache
-      await redis.del("system:quota_limits");
+      const changedFields = Object.keys(updates).map((k) => ({
+        field: k,
+        before: beforeData[k] ?? null,
+        after: updates[k],
+      }));
 
-      auditData.details = { updates };
-      await auditRef.set(auditData);
+      await writeAdminAuditLog({
+        adminUid: user.uid,
+        adminEmail,
+        action: "UPDATE_QUOTA_SETTINGS",
+        sourceModule: "Quota Settings",
+        changedFields,
+        reason: reason || "Updated global quota limits configuration",
+        ipAddress,
+        userAgent,
+        executionDurationMs: Date.now() - startTime,
+      });
 
       return NextResponse.json({ success: true, message: "System settings updated successfully." });
     }
@@ -66,31 +88,54 @@ export async function POST(req: NextRequest) {
       const balances = userData.quotaBalances || {};
       const updatedBalances = { ...balances };
 
-      // Reset all used limits back to 0
       for (const resKey of Object.keys(updatedBalances)) {
-        updatedBalances[resKey].used = 0;
-        updatedBalances[resKey].resetAt = getNextUTCMidnightISO();
+        updatedBalances[resKey] = {
+          ...updatedBalances[resKey],
+          used: 0,
+          resetAt: getNextUTCMidnightISO(),
+        };
       }
 
+      const todayStr = getUTCOfToday();
       await userRef.update({
         quotaBalances: updatedBalances,
         dailyUsage: 0,
-        lastUsageDate: getUTCOfToday(),
+        dailyUsageCount: 0,
+        lastUsageDate: todayStr,
+        dailyUsageDate: todayStr,
         resetAt: Timestamp.fromDate(new Date(getNextUTCMidnightISO())),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      await safeRedisDel(`user:usage:${targetUid}`);
 
-      auditData.targetUid = targetUid;
-      auditData.details = { message: "Reset user quota balances" };
-      await auditRef.set(auditData);
+      await writeAdminAuditLog({
+        adminUid: user.uid,
+        adminEmail,
+        targetUid,
+        targetEmail: userData.email || undefined,
+        action: "RESET_USER_QUOTA",
+        sourceModule: "Quota Settings",
+        changedFields: [
+          {
+            field: "dailyUsage",
+            before: userData.dailyUsage ?? userData.dailyUsageCount ?? 0,
+            after: 0,
+          },
+        ],
+        reason: reason || "Manual quota balance reset",
+        ipAddress,
+        userAgent,
+        executionDurationMs: Date.now() - startTime,
+      });
 
       return NextResponse.json({ success: true, message: `Quota balances reset for user ${targetUid}.` });
     }
 
     // 3. GRANT / REMOVE BONUS CREDITS
     if (action === "grant_credits" || action === "remove_credits") {
-      if (!targetUid || !resource || amount === undefined) {
-        return NextResponse.json({ error: "Missing targetUid, resource, or amount" }, { status: 400 });
+      const numericAmount = Number(amount);
+      if (!targetUid || !resource || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+        return NextResponse.json({ error: "Missing or invalid targetUid, resource, or positive amount" }, { status: 400 });
       }
 
       const userRef = adminDb.collection("users").doc(targetUid);
@@ -103,11 +148,13 @@ export async function POST(req: NextRequest) {
       const userData = userSnap.data() || {};
       const balances = userData.quotaBalances || {};
       const updatedBalances = { ...balances };
-      const balance = updatedBalances[resource as QuotaResourceType] || {
-        used: 0,
-        limit: 0,
-        unlimited: false,
-        resetAt: getNextUTCMidnightISO(),
+      const balance = {
+        ...(updatedBalances[resource as QuotaResourceType] || {
+          used: 0,
+          limit: 0,
+          unlimited: false,
+          resetAt: getNextUTCMidnightISO(),
+        }),
       };
 
       const multiplier = action === "grant_credits" ? 1 : -1;
@@ -116,12 +163,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Cannot modify limits for unlimited resource" }, { status: 400 });
       }
 
-      // Add to limit capacity
-      const newLimit = Math.max(0, Number(balance.limit) + amount * multiplier);
+      const oldLimit = Number(balance.limit) || 0;
+      const newLimit = Math.max(0, oldLimit + numericAmount * multiplier);
       balance.limit = newLimit;
       updatedBalances[resource as QuotaResourceType] = balance;
 
-      const updates: any = {
+      const updates: Record<string, any> = {
         quotaBalances: updatedBalances,
         updatedAt: FieldValue.serverTimestamp(),
       };
@@ -132,11 +179,21 @@ export async function POST(req: NextRequest) {
 
       await userRef.update(updates);
 
-      auditData.targetUid = targetUid;
-      auditData.details = { resource, amount, action };
-      await auditRef.set(auditData);
+      await writeAdminAuditLog({
+        adminUid: user.uid,
+        adminEmail,
+        targetUid,
+        targetEmail: userData.email || undefined,
+        action: action === "grant_credits" ? "GRANT_QUOTA_CAPACITY" : "REMOVE_QUOTA_CAPACITY",
+        sourceModule: "Quota Settings",
+        changedFields: [{ field: `quotaBalances.${resource}.limit`, before: oldLimit, after: newLimit }],
+        reason: reason || `Adjusted ${resource} limit by ${numericAmount * multiplier}`,
+        ipAddress,
+        userAgent,
+        executionDurationMs: Date.now() - startTime,
+      });
 
-      return NextResponse.json({ success: true, message: `Modified limit of ${resource} by ${amount * multiplier}. New limit: ${newLimit}.` });
+      return NextResponse.json({ success: true, message: `Modified limit of ${resource} by ${numericAmount * multiplier}. New limit: ${newLimit}.` });
     }
 
     // 4. OVERRIDE USER TIER
@@ -152,38 +209,53 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Target user not found" }, { status: 404 });
       }
 
-      // Update both new tier and legacy subscriptionTier
+      const userData = userSnap.data() || {};
+      const oldTier = userData.subscriptionTier || userData.tier || "free";
+
       await userRef.update({
         tier,
         subscriptionTier: tier,
         updatedAt: FieldValue.serverTimestamp(),
       });
+      await safeRedisDel(`user:tier:${targetUid}`);
 
-      auditData.targetUid = targetUid;
-      auditData.details = { tier };
-      await auditRef.set(auditData);
+      await writeAdminAuditLog({
+        adminUid: user.uid,
+        adminEmail,
+        targetUid,
+        targetEmail: userData.email || undefined,
+        action: "CHANGE_USER_TIER",
+        sourceModule: "Quota Settings",
+        changedFields: [{ field: "subscriptionTier", before: oldTier, after: tier }],
+        reason: reason || `Changed user tier from ${oldTier} to ${tier}`,
+        ipAddress,
+        userAgent,
+        executionDurationMs: Date.now() - startTime,
+      });
 
       return NextResponse.json({ success: true, message: `Changed user ${targetUid} tier to ${tier}.` });
     }
 
-    // 5. RESET ALL USERS (Manual Daily Override)
+    // 5. RESET ALL USERS (Global reset timestamp honored by /api/quota & /api/quota/consume)
     if (action === "reset_all") {
-      // Since this is a high-cost operation in Firestore, we can perform it in batches or log an override.
-      // A typical implementation updates system_settings or signals a reset.
-      // For simplicity, we can set a system-wide resetTimestamp that GET /api/quota checks.
       const configRef = adminDb.collection("system_settings").doc("quota_limits");
       const globalResetTime = new Date().toISOString();
-      await configRef.update({
-        manualResetTime: globalResetTime,
+      await configRef.set({ manualResetTime: globalResetTime }, { merge: true });
+      await safeRedisDel("system:quota_limits");
+
+      await writeAdminAuditLog({
+        adminUid: user.uid,
+        adminEmail,
+        action: "GLOBAL_QUOTA_RESET",
+        sourceModule: "Quota Settings",
+        changedFields: [{ field: "manualResetTime", before: null, after: globalResetTime }],
+        reason: reason || "Triggered global daily quota reset for all users",
+        ipAddress,
+        userAgent,
+        executionDurationMs: Date.now() - startTime,
       });
 
-      // Clear cache
-      await redis.del("system:quota_limits");
-
-      auditData.details = { globalResetTime };
-      await auditRef.set(auditData);
-
-      return NextResponse.json({ success: true, message: "Triggered global user quota reset signal." });
+      return NextResponse.json({ success: true, message: "Triggered global user quota reset signal.", manualResetTime: globalResetTime });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });

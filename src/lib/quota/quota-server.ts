@@ -19,6 +19,7 @@ export async function getQuotaLimitsSettings(): Promise<QuotaLimitSettings> {
     toolCosts: DEFAULT_TOOL_COSTS,
     quotaDisabled: false,
     maintenanceMode: false,
+    manualResetTime: null,
   };
 
   if (docSnap.exists) {
@@ -27,6 +28,7 @@ export async function getQuotaLimitsSettings(): Promise<QuotaLimitSettings> {
     if (data.toolCosts) settings.toolCosts = { ...settings.toolCosts, ...data.toolCosts };
     if (data.quotaDisabled !== undefined) settings.quotaDisabled = data.quotaDisabled;
     if (data.maintenanceMode !== undefined) settings.maintenanceMode = data.maintenanceMode;
+    if (data.manualResetTime !== undefined) settings.manualResetTime = data.manualResetTime;
   } else {
     // Seed settings in database
     await docRef.set(settings);

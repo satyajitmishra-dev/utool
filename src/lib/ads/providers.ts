@@ -1,5 +1,5 @@
 import { AdProviderType, UserConsent } from "./types";
-import { DEFAULT_ADSENSE_PUB_ID } from "./constants";
+import { DEFAULT_ADSENSE_PUB_ID, normalizeAdSenseClientId } from "./constants";
 
 /**
  * Injects Google AdSense scripts asynchronously and safely.
@@ -12,7 +12,7 @@ export function injectAdProviderScript(
 ): void {
   if (typeof window === "undefined") return;
 
-  const pubId = publisherId || DEFAULT_ADSENSE_PUB_ID;
+  const pubId = normalizeAdSenseClientId(publisherId || DEFAULT_ADSENSE_PUB_ID);
 
   // Select script tag selector
   const scriptId = `utool-ad-script-${provider}`;
@@ -20,16 +20,15 @@ export function injectAdProviderScript(
 
   switch (provider) {
     case "adsense": {
+      // Skip duplicate injection if the SSR verification tag is already present in <head>
+      if (document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) {
+        return;
+      }
       const script = document.createElement("script");
       script.id = scriptId;
       script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${pubId}`;
       script.async = true;
       script.crossOrigin = "anonymous";
-
-      // If user did not consent to personalized tracking (GDPR), request non-personalized ads (NPA=1)
-      if (!consent.gdprConsent) {
-        script.src += "&npa=1";
-      }
 
       document.head.appendChild(script);
       break;

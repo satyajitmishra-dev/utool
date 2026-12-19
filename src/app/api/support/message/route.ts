@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SupportServerService } from "@/modules/support/server/support-service";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
+import { getAuthUser } from "@/lib/auth-server";
+import { isAdmin } from "@/app/actions/support";
 import { sendTicketReplyEmail } from "@/lib/email";
 
 export async function POST(req: NextRequest) {
@@ -8,24 +10,36 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { ticketId, message, attachments, isPrivateNote, email } = body;
 
-    const authHeader = req.headers.get('authorization');
-    const token = authHeader?.split('Bearer ')[1];
-    let session: any = null;
+    if (!ticketId || !message || typeof message !== "string" || !message.trim()) {
+      return NextResponse.json({ error: "Ticket ID and message are required." }, { status: 400 });
+    }
 
-    if (token) {
+    // Authenticate via Bearer ID token OR session cookie
+    let uid: string | null = null;
+    let displayName: string | undefined;
+
+    const authHeader = req.headers.get("authorization");
+    const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+    if (token && token !== "null" && token !== "undefined") {
       try {
-        session = await adminAuth.verifyIdToken(token);
-      } catch (e) {
-        console.warn("Invalid token for support message");
+        const decoded = await adminAuth.verifyIdToken(token);
+        uid = decoded.uid;
+        displayName = decoded.name || decoded.email;
+      } catch {
+        // Fall through to session cookie verification
       }
     }
 
-    const userId = session?.uid || 'guest';
-    const role = session?.tier === 'Admin' ? 'Agent' : 'User';
-
-    if (!ticketId || !message) {
-      return NextResponse.json({ error: "Ticket ID and message are required." }, { status: 400 });
+    if (!uid) {
+      const sessionUser = await getAuthUser();
+      if (sessionUser) {
+        uid = sessionUser.uid;
+        displayName = sessionUser.name || sessionUser.email;
+      }
     }
+
+    const userIsAdmin = uid ? await isAdmin(uid) : false;
+    const role = userIsAdmin ? "Agent" : "User";
 
     const ticketRef = adminDb.collection("supportTickets").doc(ticketId);
     const ticketDoc = await ticketRef.get();
@@ -34,26 +48,34 @@ export async function POST(req: NextRequest) {
     }
     const ticketData = ticketDoc.data()!;
 
-    // Add message
+    // Authorize: admins can reply to any ticket; authenticated owners to their own; guests only to guest tickets
+    if (!userIsAdmin) {
+      if (ticketData.userId && ticketData.userId !== uid) {
+        return NextResponse.json({ error: "Unauthorized to reply to this ticket." }, { status: 403 });
+      }
+      if (isPrivateNote) {
+        return NextResponse.json({ error: "Only administrators can add internal notes." }, { status: 403 });
+      }
+    }
+
     const ticketMessage = await SupportServerService.addMessage(
       ticketId,
-      userId,
+      uid || "guest",
       role,
-      message,
+      message.trim(),
       attachments,
-      isPrivateNote && role === 'Agent' // only agents can add private notes
+      Boolean(isPrivateNote) && userIsAdmin
     );
 
-    // If it's not a private note, handle email notifications and status updates
-    if (!isPrivateNote) {
-      if (role === 'Agent') {
+    if (!(Boolean(isPrivateNote) && userIsAdmin)) {
+      if (userIsAdmin) {
         let newStatus = ticketData.status;
-        if (ticketData.status === 'Open' || ticketData.status === 'Waiting for User') {
-          newStatus = 'Investigating';
+        if (ticketData.status === "Open" || ticketData.status === "Waiting for User") {
+          newStatus = "Investigating";
         }
         await ticketRef.update({
           status: newStatus,
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
         });
 
         try {
@@ -63,7 +85,7 @@ export async function POST(req: NextRequest) {
             ticketId,
             subject: ticketData.subject,
             replyMessage: message.trim(),
-            senderName: session?.name || "Utool Support Team",
+            senderName: displayName || "UTool Support Team",
             isAdminReply: true,
           });
         } catch (emailErr) {
@@ -71,19 +93,19 @@ export async function POST(req: NextRequest) {
         }
       } else {
         let newStatus = ticketData.status;
-        if (ticketData.status === 'Resolved' || ticketData.status === 'Closed') {
-          newStatus = 'Open';
+        if (ticketData.status === "Resolved" || ticketData.status === "Closed") {
+          newStatus = "Open";
         }
         await ticketRef.update({
           status: newStatus,
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
         });
 
         try {
-          const adminEmail = process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_MAIL || "healgodse@gmail.com";
+          const adminEmail = process.env.ADMIN_NOTIFY_EMAIL || process.env.ADMIN_MAIL || "support@utool.in";
           await sendTicketReplyEmail({
             toEmail: adminEmail,
-            toName: "Utool Admin",
+            toName: "UTool Admin",
             ticketId,
             subject: ticketData.subject,
             replyMessage: message.trim(),
@@ -98,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: ticketMessage
+      message: ticketMessage,
     });
   } catch (error: any) {
     console.error("Support message creation error:", error);

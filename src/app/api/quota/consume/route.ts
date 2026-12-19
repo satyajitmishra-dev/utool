@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
       await logRef.set(logData);
 
       // Run analytics aggregates if successful or failed
-      await updateAggregates("guest", toolSlug, success, executionTime || 0, activeId);
+      await updateAggregates("guest", toolSlug, success, executionTime || 0, activeId, "daily_uses", 1);
 
       return NextResponse.json({ success: true, remaining, balance: null });
     }
@@ -101,10 +101,14 @@ export async function POST(req: NextRequest) {
       ? rawTier as QuotaTier
       : "free";
 
-    const ratelimiter = getRateLimiter(tier === "pro" || tier === "enterprise" ? "pro" : "free");
-    const rateLimitResult = await ratelimiter.limit(`quota_consume:${uid}`);
-    if (!rateLimitResult.success) {
-      return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    try {
+      const ratelimiter = getRateLimiter(tier === "pro" || tier === "enterprise" ? "pro" : "free");
+      const rateLimitResult = await ratelimiter.limit(`quota_consume:${uid}`);
+      if (!rateLimitResult.success) {
+        return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+      }
+    } catch (rlErr) {
+      console.warn("[Quota Consume API] Rate limiter unavailable:", rlErr);
     }
 
     // Check idempotency
@@ -142,10 +146,16 @@ export async function POST(req: NextRequest) {
       const balances = freshData.quotaBalances || {};
       const tierLimits = settings.limits[tier];
 
-      // Reconcile reset
-      const dbResetAt = freshData.resetAt ? (freshData.resetAt as Timestamp).toDate() : null;
+      // Reconcile reset (also honor admin manualResetTime)
+      const dbResetAt = freshData.resetAt?.toDate ? (freshData.resetAt as Timestamp).toDate() : null;
+      const manualResetMs = settings.manualResetTime ? new Date(settings.manualResetTime).getTime() : 0;
+      const userUpdatedMs = freshData.updatedAt?.toDate
+        ? (freshData.updatedAt as Timestamp).toDate().getTime()
+        : freshData.updatedAt
+        ? new Date(freshData.updatedAt).getTime()
+        : 0;
       let mustReset = false;
-      if (!dbResetAt || dbResetAt < now || freshData.lastUsageDate !== todayStr) {
+      if (!dbResetAt || dbResetAt < now || freshData.lastUsageDate !== todayStr || (manualResetMs > 0 && userUpdatedMs < manualResetMs)) {
         mustReset = true;
       }
 
@@ -192,14 +202,19 @@ export async function POST(req: NextRequest) {
 
       const userUpdates: Record<string, any> = {
         quotaBalances: updatedBalances,
+        lastActiveAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
 
       if (success) {
         userUpdates.totalUsage = FieldValue.increment(1);
+        userUpdates.totalLifetimeUsage = FieldValue.increment(1);
         userUpdates.dailyUsage = mustReset ? 1 : FieldValue.increment(1);
+        userUpdates.dailyUsageCount = mustReset ? 1 : FieldValue.increment(1);
         userUpdates.lastUsageDate = todayStr;
+        userUpdates.dailyUsageDate = todayStr;
         userUpdates.lastUsedTool = toolSlug;
+        userUpdates[`toolUsageCounts.${toolSlug}`] = FieldValue.increment(1);
       }
 
       if (mustReset) {
@@ -247,7 +262,7 @@ export async function POST(req: NextRequest) {
     } catch (_) {}
 
     // Update real-time analytics aggregation collections
-    await updateAggregates(tier, toolSlug, success, executionTime || 0, uid);
+    await updateAggregates(tier, toolSlug, success, executionTime || 0, uid, targetResource, cost);
 
     return NextResponse.json({
       success: true,
@@ -269,7 +284,9 @@ async function updateAggregates(
   toolSlug: string,
   success: boolean,
   executionTime: number,
-  userId: string
+  userId: string,
+  resource: QuotaResourceType = "daily_uses",
+  cost: number = 1
 ) {
   try {
     const todayStr = getUTCOfToday();
@@ -295,10 +312,11 @@ async function updateAggregates(
         date: todayStr,
         totalExecutions: FieldValue.increment(1),
         failedExecutions: FieldValue.increment(success ? 0 : 1),
+        creditsUsed: FieldValue.increment(success ? cost : 0),
+        aiCreditsUsed: FieldValue.increment(success && resource === "ai_credits" ? cost : 0),
+        aiRequests: FieldValue.increment(resource === "ai_credits" ? 1 : 0),
         [`tierUsage.${tier}`]: FieldValue.increment(1),
         [`toolUsage.${toolSlug}`]: FieldValue.increment(1),
-        // Track unique active users via set representation in background if needed
-        activeUsersCount: FieldValue.increment(1),
         updatedAt: FieldValue.serverTimestamp(),
       },
       { merge: true }

@@ -51,11 +51,15 @@ export async function GET(req: NextRequest) {
     const uid = user.uid;
     const email = user.email || null;
 
-    // Rate Limiting
-    const ratelimiter = getRateLimiter("free");
-    const rateLimitResult = await ratelimiter.limit(`quota_get:${uid}`);
-    if (!rateLimitResult.success) {
-      return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+    // Rate Limiting (fail open if Redis is unavailable)
+    try {
+      const ratelimiter = getRateLimiter("free");
+      const rateLimitResult = await ratelimiter.limit(`quota_get:${uid}`);
+      if (!rateLimitResult.success) {
+        return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+      }
+    } catch (rlErr) {
+      console.warn("[Quota GET API] Rate limiter unavailable:", rlErr);
     }
 
     const userRef = adminDb.collection("users").doc(uid);
@@ -91,13 +95,19 @@ export async function GET(req: NextRequest) {
       ? rawTier as QuotaTier
       : "free";
 
-    // Reconcile and check daily reset
+    // Reconcile and check daily reset (also honor admin manualResetTime)
     const now = new Date();
     const todayStr = getUTCOfToday();
-    const dbResetAt = userData.resetAt ? (userData.resetAt as Timestamp).toDate() : null;
+    const dbResetAt = userData.resetAt?.toDate ? (userData.resetAt as Timestamp).toDate() : null;
+    const manualResetMs = settings.manualResetTime ? new Date(settings.manualResetTime).getTime() : 0;
+    const userUpdatedMs = userData.updatedAt?.toDate
+      ? (userData.updatedAt as Timestamp).toDate().getTime()
+      : userData.updatedAt
+      ? new Date(userData.updatedAt).getTime()
+      : 0;
     let mustReset = false;
 
-    if (!dbResetAt || dbResetAt < now || userData.lastUsageDate !== todayStr) {
+    if (!dbResetAt || dbResetAt < now || userData.lastUsageDate !== todayStr || (manualResetMs > 0 && userUpdatedMs < manualResetMs)) {
       mustReset = true;
     }
 
@@ -148,7 +158,9 @@ export async function GET(req: NextRequest) {
 
       if (mustReset) {
         updates.dailyUsage = 0;
+        updates.dailyUsageCount = 0;
         updates.lastUsageDate = todayStr;
+        updates.dailyUsageDate = todayStr;
         updates.resetAt = Timestamp.fromDate(new Date(getNextUTCMidnightISO()));
       }
 

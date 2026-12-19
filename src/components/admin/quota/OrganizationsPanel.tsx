@@ -166,7 +166,7 @@ export function OrganizationsPanel({ isOnline }: OrganizationsPanelProps) {
                 <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Organization Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Stark Industries"
+                  placeholder="e.g. Acme Workspace"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full bg-muted/65 border border-white/[0.06] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-purple-500/50"
@@ -178,7 +178,7 @@ export function OrganizationsPanel({ isOnline }: OrganizationsPanelProps) {
                 <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Owner User ID (UID)</label>
                 <input
                   type="text"
-                  placeholder="e.g. user_vip_1"
+                  placeholder="Firebase UID or registered email"
                   value={ownerId}
                   onChange={(e) => setOwnerId(e.target.value)}
                   className="w-full bg-muted/65 border border-white/[0.06] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-purple-500/50 font-mono"
@@ -244,7 +244,7 @@ export function OrganizationsPanel({ isOnline }: OrganizationsPanelProps) {
                 <input
                   type="number"
                   value={editSeats}
-                  onChange={(e) => setEditSeats(parseInt(e.target.value))}
+                  onChange={(e) => setEditSeats(Math.max(2, parseInt(e.target.value, 10) || 2))}
                   min="2"
                   className="w-full bg-muted/65 border border-white/[0.06] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-purple-500/50 font-mono"
                 />
@@ -255,7 +255,7 @@ export function OrganizationsPanel({ isOnline }: OrganizationsPanelProps) {
                 <input
                   type="number"
                   value={editStorageGB}
-                  onChange={(e) => setEditStorageGB(parseInt(e.target.value))}
+                  onChange={(e) => setEditStorageGB(Math.max(1, parseInt(e.target.value, 10) || 1))}
                   min="1"
                   className="w-full bg-muted/65 border border-white/[0.06] px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-purple-500/50 font-mono"
                 />
@@ -294,7 +294,10 @@ export function OrganizationsPanel({ isOnline }: OrganizationsPanelProps) {
                 <div className="flex justify-between items-start">
                   <div>
                     <h4 className="text-sm font-extrabold text-foreground tracking-tight">{org.name}</h4>
-                    <span className="text-[10px] text-muted-foreground font-mono">Org ID: {org.id}</span>
+                    <span className="text-[10px] text-muted-foreground font-mono block">Org ID: {org.id}</span>
+                    {org.ownerEmail && (
+                      <span className="text-[10px] text-muted-foreground block">Owner: {org.ownerEmail}</span>
+                    )}
                   </div>
                   <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
                     org.subscriptionTier === "enterprise" ? "bg-purple-500/10 text-purple-400 border-purple-500/20" : "bg-indigo-500/10 text-indigo-400 border-indigo-500/20"

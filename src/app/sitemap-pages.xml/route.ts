@@ -17,8 +17,6 @@ export async function GET() {
     "/editorial-policy",
     "/cookies",
     "/changelog",
-    "/status",
-    "/careers",
     "/authors",
   ];
 
@@ -28,7 +26,7 @@ ${pages
   .map(
     (p) => `  <url>
     <loc>${baseUrl}${p}</loc>
-    <lastmod>${new Date().toISOString()}</lastmod>
+    <lastmod>${new Date().toISOString().split("T")[0]}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>${p === "" ? "1.0" : "0.7"}</priority>
   </url>`

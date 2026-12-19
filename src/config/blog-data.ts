@@ -141,5 +141,81 @@ export const blogPosts: Record<string, BlogPost> = {
     ],
     ctaToolSlug: "media-workspace",
     ctaText: "Compress video files now"
+  },
+  "how-to-compress-pdf-without-losing-readability": {
+    slug: "how-to-compress-pdf-without-losing-readability",
+    title: "How to Compress a PDF Without Losing Readability | UTool Guides",
+    h1: "How to Compress a PDF Without Losing Readability",
+    description: "Learn how to shrink oversized PDFs for email, job applications, and web uploads while keeping text, stamps, and diagrams clear and legible.",
+    category: "PDF Guides",
+    readTime: "5 min read",
+    date: "December 19, 2026",
+    updatedDate: "December 19, 2026",
+    status: "published",
+    author: "Satyajit Mishra, Founder & Lead Architect",
+    summary: "Shrinking a PDF should never make signatures, tables, or small text blurry. This practical guide walks through compression levels, target sizes, and checks before you submit.",
+    paragraphs: [
+      "Most oversized PDFs are caused by embedded high-resolution images or scans rather than text. Understanding the difference between text-first and scanned PDFs helps you choose settings that cut file size cleanly while preserving legibility.",
+      "Open UTool's Compress PDF tool, upload your file (unlocking encrypted PDFs first if needed), choose a balanced level, and inspect small text, dates, and barcodes before sharing."
+    ],
+    ctaToolSlug: "compress-pdf",
+    ctaText: "Compress a PDF now"
+  },
+  "how-to-reduce-image-size-for-online-applications": {
+    slug: "how-to-reduce-image-size-for-online-applications",
+    title: "How to Reduce Image Size for Online Applications | UTool Guides",
+    h1: "How to Reduce Image Size for Online Applications",
+    description: "Understand resizing vs. compression, pick JPG vs. PNG vs. WebP, and shrink photos cleanly to meet strict KB/MB upload portal limits.",
+    category: "Productivity Hacks",
+    readTime: "5 min read",
+    date: "December 19, 2026",
+    updatedDate: "December 19, 2026",
+    status: "published",
+    author: "UTool Editorial Team",
+    summary: "Online forms and CMS platforms frequently reject large photos. Learn how combining resizing with the right format keeps photos sharp under strict size limits.",
+    paragraphs: [
+      "Resizing changes pixel dimensions while compression adjusts encoding quality. For photos rejected by upload portals, scaling down oversized camera dimensions first and exporting as JPG delivers the cleanest result.",
+      "Standard compression, resizing, and HEIC/JPG/PNG/WebP conversions on UTool run inside your browser without uploading your images."
+    ],
+    ctaToolSlug: "image-compressor",
+    ctaText: "Compress an image now"
+  },
+  "how-to-extract-text-from-scanned-documents-ocr": {
+    slug: "how-to-extract-text-from-scanned-documents-ocr",
+    title: "How to Extract Text from Scanned Documents with OCR | UTool Guides",
+    h1: "How to Extract Text from Scanned Documents with OCR",
+    description: "Turn scanned PDFs and photos into editable text with OCR, improve recognition accuracy, review outputs, and understand server-assisted privacy.",
+    category: "PDF Guides",
+    readTime: "5 min read",
+    date: "December 19, 2026",
+    updatedDate: "December 19, 2026",
+    status: "published",
+    author: "UTool Editorial Team",
+    summary: "OCR converts non-selectable scans and photos into editable text. Learn how to prep your scan, verify accuracy, and understand how server-assisted OCR handles data.",
+    paragraphs: [
+      "Use OCR when you cannot select or copy text inside a PDF or photo. Clean lighting, flat pages, and high contrast significantly reduce character errors.",
+      "Because OCR runs on a server-assisted API (OCR.space), avoid uploading highly sensitive personal or regulated documents and always verify numbers, names, and dates."
+    ],
+    ctaToolSlug: "pdf-ocr",
+    ctaText: "Try PDF OCR"
+  },
+  "how-browser-based-file-processing-works": {
+    slug: "how-browser-based-file-processing-works",
+    title: "How Browser-Based File Processing Works (vs. Cloud APIs) | UTool Guides",
+    h1: "How Browser-Based File Processing Works",
+    description: "A plain-language explanation of client-side JavaScript, Canvas, Web Crypto, and WebAssembly processing compared with server-assisted AI and OCR APIs.",
+    category: "Productivity Hacks",
+    readTime: "6 min read",
+    date: "December 19, 2026",
+    updatedDate: "December 19, 2026",
+    status: "published",
+    author: "Satyajit Mishra, Founder & Lead Architect",
+    summary: "Learn how modern browsers edit PDFs, images, and passwords locally without uploading files—and how to tell which tools use encrypted server APIs instead.",
+    paragraphs: [
+      "Online utilities run either locally inside your browser tab or remotely on a server. Core PDF, image, text, and developer utilities on UTool run client-side, while AI, OCR, and lookup features use encrypted server APIs.",
+      "You can even inspect your browser's Network tab yourself to see whether a tool sends file bytes over the network."
+    ],
+    ctaToolSlug: "merge-pdf",
+    ctaText: "Explore local PDF tools"
   }
 };

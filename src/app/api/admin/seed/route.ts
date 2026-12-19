@@ -12,19 +12,21 @@ export async function POST(req: NextRequest) {
 }
 
 async function handleSeed(req: NextRequest) {
-  const isDev = process.env.NODE_ENV === "development";
-  const url = new URL(req.url);
-  const bypassAuth = isDev && url.searchParams.get("bypass") === "true";
+  // Block synthetic seed data completely outside development and require admin auth
+  if (process.env.NODE_ENV !== "development") {
+    return NextResponse.json(
+      { error: "Synthetic seeding is permanently disabled outside local development." },
+      { status: 403 }
+    );
+  }
 
-  if (!bypassAuth) {
-    try {
-      const user = await getAuthUser();
-      if (!user || !(await isAdmin(user.uid))) {
-        return NextResponse.json({ error: "Permission Denied" }, { status: 403 });
-      }
-    } catch (err) {
-      return NextResponse.json({ error: "Unauthorized check failed" }, { status: 401 });
+  try {
+    const user = await getAuthUser();
+    if (!user || !(await isAdmin(user.uid))) {
+      return NextResponse.json({ error: "Permission Denied" }, { status: 403 });
     }
+  } catch {
+    return NextResponse.json({ error: "Unauthorized check failed" }, { status: 401 });
   }
 
   try {

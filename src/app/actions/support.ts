@@ -330,7 +330,7 @@ export async function replyToTicketAction(ticketId: string, replyMessage: string
       return { success: false, error: "You must be logged in to reply." };
     }
 
-    const ticketRef = adminDb.collection("support_tickets").doc(ticketId);
+    const ticketRef = adminDb.collection("supportTickets").doc(ticketId);
     const ticketDoc = await ticketRef.get();
 
     if (!ticketDoc.exists) {
@@ -341,7 +341,7 @@ export async function replyToTicketAction(ticketId: string, replyMessage: string
     const userIsAdmin = await isAdmin(user.uid);
 
     // Enforce authorization: user must own the ticket or be admin
-    if (ticketData.uid !== user.uid && !userIsAdmin) {
+    if (ticketData.userId !== user.uid && ticketData.uid !== user.uid && !userIsAdmin) {
       return { success: false, error: "Unauthorized." };
     }
 

@@ -20,7 +20,7 @@ import { useAuth } from "@/context/auth-context";
 import { formatDistanceToNow } from "date-fns";
 import { db } from "@/config/firebase";
 import { collection, query, orderBy, onSnapshot, where } from "firebase/firestore";
-import { updateTicketStatusAction, deleteReviewAction } from "@/app/actions/support";
+import { updateTicketStatusAction, deleteReviewAction, deleteTicketAction } from "@/app/actions/support";
 import { toast } from "sonner";
 
 export interface SystemReview {
@@ -122,14 +122,15 @@ export function AdminSupportClient({
     }
   };
 
-  const handleMarkResolved = async () => {
+  const handleUpdateTicketStatus = async (nextStatus: "Open" | "Investigating" | "Waiting for User" | "Resolved" | "Closed") => {
     if (!activeTicket) return;
     try {
-      const result = await updateTicketStatusAction(activeTicket.id, "Resolved");
+      const result = await updateTicketStatusAction(activeTicket.id, nextStatus);
       if (result.success) {
-        toast.success("Ticket marked as resolved");
-        setActiveTicket((prev: any) =>
-          prev ? { ...prev, status: "Resolved" } : null
+        toast.success(`Ticket marked as ${nextStatus}`);
+        setActiveTicket((prev: any) => (prev ? { ...prev, status: nextStatus } : null));
+        setTickets((prev) =>
+          prev.map((t) => (t.id === activeTicket.id ? { ...t, status: nextStatus } : t))
         );
       } else {
         toast.error(result.error || "Failed to update ticket status");
@@ -137,6 +138,23 @@ export function AdminSupportClient({
     } catch (e) {
       console.error(e);
       toast.error("An error occurred");
+    }
+  };
+
+  const handleDeleteTicket = async () => {
+    if (!activeTicket) return;
+    if (!confirm("Permanently delete this support ticket and its messages?")) return;
+    try {
+      const result = await deleteTicketAction(activeTicket.id);
+      if (result.success) {
+        setTickets((prev) => prev.filter((t) => t.id !== activeTicket.id));
+        setActiveTicket(null);
+        toast.success("Ticket deleted");
+      } else {
+        toast.error(result.error || "Failed to delete ticket");
+      }
+    } catch {
+      toast.error("Error deleting ticket");
     }
   };
 
@@ -317,15 +335,26 @@ export function AdminSupportClient({
                   </p>
                 </div>
               </div>
-              <div className="flex gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <select
+                  value={activeTicket.status || "Open"}
+                  onChange={(e) => handleUpdateTicketStatus(e.target.value as any)}
+                  className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="Open">Open</option>
+                  <option value="Investigating">Investigating</option>
+                  <option value="Waiting for User">Waiting for User</option>
+                  <option value="Resolved">Resolved</option>
+                  <option value="Closed">Closed</option>
+                </select>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8"
-                  onClick={handleMarkResolved}
-                  disabled={activeTicket.status === "Resolved"}
+                  className="h-8 text-red-400 border-red-500/20 hover:bg-red-500/10"
+                  onClick={handleDeleteTicket}
+                  title="Delete ticket"
                 >
-                  Mark Resolved
+                  <Trash className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>

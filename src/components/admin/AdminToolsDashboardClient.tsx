@@ -397,7 +397,7 @@ export function AdminToolsDashboardClient({ initialTools }: AdminToolsDashboardC
             Tool Lifecycle Tracker
           </h1>
           <p className="text-body-s text-muted-foreground mt-2 max-w-2xl">
-            REDESIGNED SaaS Tool Management Dashboard. Monitor development status, test gates, feature checklists, and audits.
+            Monitor development status, test gates, feature checklists, and lifecycle audits across the tool registry.
           </p>
         </div>
       </div>

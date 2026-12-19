@@ -11,6 +11,8 @@ import {
   Clock,
   Star,
   ArrowUpRight,
+  RefreshCw,
+  DollarSign,
 } from "lucide-react";
 import { AdminOverviewStats } from "@/services/admin-metrics.service";
 import Link from "next/link";
@@ -20,11 +22,27 @@ interface AdminOverviewDashboardProps {
   initialStats: AdminOverviewStats;
 }
 
+function formatCurrencyBreakdown(byCurrency: Record<string, number>) {
+  const entries = Object.entries(byCurrency);
+  if (entries.length === 0) return "₹0";
+  return entries
+    .map(([currency, amount]) => {
+      try {
+        return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+          style: "currency",
+          currency,
+          maximumFractionDigits: 2,
+        }).format(amount);
+      } catch {
+        return `${currency} ${amount.toFixed(2)}`;
+      }
+    })
+    .join(" · ");
+}
+
 export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardProps) {
   const [stats, setStats] = useState<AdminOverviewStats>(initialStats);
-  const [range, setRange] = useState<"24h" | "7d" | "30d" | "all">(
-    (initialStats.timeRange as "24h" | "7d" | "30d" | "all") || "7d"
-  );
+  const [range, setRange] = useState<"24h" | "7d" | "30d" | "all">(initialStats.timeRange || "7d");
   const [loading, setLoading] = useState(false);
 
   const handleRangeChange = async (newRange: "24h" | "7d" | "30d" | "all") => {
@@ -32,44 +50,15 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
     setLoading(true);
     try {
       const res = await fetch(`/api/admin/analytics?range=${newRange}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data.success && data.stats) {
-        setStats((prev) => ({
-          ...prev,
-          timeRange: newRange,
-          users: {
-            ...prev.users,
-            totalRegistered: data.stats.totalUsers,
-            newRegistrationsInRange: data.stats.newUsersToday,
-            activeUsersInRange: data.stats.activeUsersToday,
-            proSubscribers: data.stats.proUsers,
-            enterpriseSubscribers: data.stats.enterpriseUsers,
-          },
-          executions: {
-            total: data.stats.totalExecutions,
-            successful: data.stats.successfulExecutions,
-            failed: data.stats.failedExecutions,
-            successRatePercent: data.stats.successRatePercent,
-            failureRatePercent: data.stats.failureRatePercent,
-            averageDurationMs: data.stats.averageDurationMs,
-            p95DurationMs: data.stats.p95DurationMs,
-          },
-          api: {
-            totalRequests: data.stats.apiRequestsTotal,
-            errorCount: data.stats.apiErrorCount,
-            errorRatePercent: data.stats.apiRequestsTotal > 0 ? (data.stats.apiErrorCount / data.stats.apiRequestsTotal) * 100 : null,
-          },
-          reviews: {
-            total: data.stats.reviewsTotal,
-            averageRating: data.stats.averageRating,
-            fiveStarCount: data.stats.fiveStarCount || 0,
-          },
-          topTools: data.stats.topTools || [],
-          highestFailureTools: data.stats.highestFailureTools || [],
-        }));
+      if (data.success && data.overview) {
+        setStats(data.overview as AdminOverviewStats);
+      } else {
+        throw new Error(data.error || "Invalid analytics payload");
       }
-    } catch {
-      toast.error("Failed to refresh metrics for selected range");
+    } catch (err: any) {
+      toast.error("Failed to refresh metrics: " + (err?.message || "Network error"));
     } finally {
       setLoading(false);
     }
@@ -77,16 +66,23 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
 
   const exec = stats.executions;
   const userStats = stats.users;
+  const quota = stats.quotaActivity;
+  const revenue = stats.revenue;
+
+  const displayedRuns = exec.total > 0 ? exec.total : quota.totalExecutionsInRange;
+  const displayedFailures = exec.total > 0 ? exec.failed : quota.failedExecutionsInRange;
 
   return (
     <div className="space-y-8">
-      {/* System Alert Notice (e.g. Quota Exceeded / Degraded Mode) */}
+      {/* System Alert Notice */}
       {stats.systemNotice && (
-        <div className={`p-4 rounded-2xl border flex items-start gap-3 ${
-          stats.systemNotice.type === "error"
-            ? "bg-red-500/10 border-red-500/30 text-red-400"
-            : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-        }`}>
+        <div
+          className={`p-4 rounded-2xl border flex items-start gap-3 ${
+            stats.systemNotice.type === "error"
+              ? "bg-red-500/10 border-red-500/30 text-red-400"
+              : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+          }`}
+        >
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-amber-400" />
           <div className="space-y-1 text-xs">
             <h4 className="font-bold uppercase tracking-wider text-[11px]">
@@ -100,18 +96,18 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
       )}
 
       {/* Time-Range Filter & Meta Bar */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-card/40 border border-border/80 rounded-2xl p-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-3 bg-card/40 border border-border/80 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Time Filter:
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(["24h", "7d", "30d", "all"] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => handleRangeChange(r)}
                 disabled={loading}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-60 ${
                   range === r
                     ? "bg-primary text-primary-foreground shadow-xs"
                     : "bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -127,38 +123,53 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
               </button>
             ))}
           </div>
+          <button
+            onClick={() => handleRangeChange(range)}
+            disabled={loading}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/60 transition cursor-pointer"
+            title="Refresh metrics"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
-          <span>Timezone: <strong className="text-foreground">{stats.timezone}</strong></span>
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
+          <span>
+            Timezone: <strong className="text-foreground">{stats.timezone}</strong>
+          </span>
           <span>·</span>
-          <span>Coverage: <strong className="text-foreground">{stats.coverage.coveragePercent}%</strong> of tools instrumented</span>
+          <span>
+            Live tools: <strong className="text-foreground">{stats.coverage.functionalToolsCount}</strong> / {stats.coverage.totalRegisteredTools} base
+          </span>
+          <span>·</span>
+          <span>
+            Telemetry: <strong className="text-foreground">{stats.coverage.instrumentedToolsCount}</strong> active ({stats.coverage.coveragePercent}%)
+          </span>
         </div>
       </div>
 
       {/* Main KPI Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Tool Executions */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Tool Executions */}
         <div className="rounded-2xl border border-border bg-card/40 p-5 space-y-2">
           <div className="flex justify-between items-center text-muted-foreground">
             <span className="text-[10px] font-bold uppercase tracking-widest">Tool Executions</span>
             <Zap className="h-4 w-4 text-purple-400" />
           </div>
           <div className="text-3xl font-black text-foreground">
-            {exec.total.toLocaleString()}
+            {displayedRuns.toLocaleString()}
           </div>
-          <div className="flex items-center gap-2 text-[11px]">
-            {exec.successRatePercent !== null ? (
-              <span className="text-emerald-400 font-bold">
-                {exec.successRatePercent}% Success
-              </span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {exec.total > 0 && exec.successRatePercent !== null ? (
+              <span className="text-emerald-400 font-bold">{exec.successRatePercent}% success</span>
+            ) : quota.totalExecutionsInRange > 0 ? (
+              <span className="text-purple-400 font-semibold">From quota logs</span>
             ) : (
-              <span className="text-muted-foreground">No operations in range</span>
+              <span className="text-muted-foreground">No executions recorded</span>
             )}
-            {exec.failed > 0 && (
-              <span className="text-red-400 font-semibold">
-                ({exec.failed} failed)
-              </span>
+            {displayedFailures > 0 && (
+              <span className="text-red-400 font-semibold">({displayedFailures} failed)</span>
             )}
           </div>
         </div>
@@ -174,14 +185,16 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
           </div>
           <div className="text-[11px] text-muted-foreground">
             {exec.p95DurationMs !== null ? (
-              <span>p95: <strong className="text-foreground">{exec.p95DurationMs}ms</strong></span>
+              <span>
+                p95: <strong className="text-foreground">{exec.p95DurationMs}ms</strong>
+              </span>
             ) : (
-              <span>p95 duration calculating...</span>
+              <span>No duration samples yet</span>
             )}
           </div>
         </div>
 
-        {/* User Engagement */}
+        {/* Registered Users */}
         <div className="rounded-2xl border border-border bg-card/40 p-5 space-y-2">
           <div className="flex justify-between items-center text-muted-foreground">
             <span className="text-[10px] font-bold uppercase tracking-widest">Registered Users</span>
@@ -190,17 +203,31 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
           <div className="text-3xl font-black text-foreground">
             {userStats.totalRegistered.toLocaleString()}
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
             <span>+{userStats.newRegistrationsInRange} new</span>
             <span>·</span>
-            <span className="text-purple-400 font-semibold">{userStats.proSubscribers + userStats.enterpriseSubscribers} Pro</span>
+            <span className="text-emerald-400 font-semibold">{userStats.activeUsersToday} active 24h</span>
+          </div>
+        </div>
+
+        {/* Revenue (billing_history) */}
+        <div className="rounded-2xl border border-border bg-card/40 p-5 space-y-2">
+          <div className="flex justify-between items-center text-muted-foreground">
+            <span className="text-[10px] font-bold uppercase tracking-widest">Revenue ({range})</span>
+            <DollarSign className="h-4 w-4 text-emerald-400" />
+          </div>
+          <div className="text-2xl font-black text-foreground truncate" title={formatCurrencyBreakdown(revenue.byCurrency)}>
+            {formatCurrencyBreakdown(revenue.byCurrency)}
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            {revenue.paidTransactions} paid · {userStats.proSubscribers + userStats.enterpriseSubscribers} paid plans
           </div>
         </div>
 
         {/* User Reviews */}
         <div className="rounded-2xl border border-border bg-card/40 p-5 space-y-2">
           <div className="flex justify-between items-center text-muted-foreground">
-            <span className="text-[10px] font-bold uppercase tracking-widest">Verified Reviews</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest">User Reviews</span>
             <Star className="h-4 w-4 text-amber-400" />
           </div>
           <div className="text-3xl font-black text-foreground">
@@ -213,18 +240,45 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
                   <Star className="h-3 w-3 fill-current inline" />
                   {stats.reviews.averageRating}
                 </span>
-                <span>average rating</span>
+                <span>avg rating ({stats.reviews.fiveStarCount} 5★)</span>
               </>
             ) : (
-              <span>No reviews submitted yet</span>
+              <span>No rated reviews yet</span>
             )}
           </div>
         </div>
       </div>
 
+      {/* Live Quota Health Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-xl border border-border/80 bg-card/25 px-4 py-3 flex items-center justify-between text-xs">
+          <span className="text-muted-foreground font-semibold">Today&apos;s Quota Units</span>
+          <strong className="font-mono text-foreground">{quota.creditsConsumedToday.toLocaleString()}</strong>
+        </div>
+        <div className="rounded-xl border border-border/80 bg-card/25 px-4 py-3 flex items-center justify-between text-xs">
+          <span className="text-muted-foreground font-semibold">Today&apos;s AI Requests</span>
+          <strong className="font-mono text-purple-400">{quota.aiRequestsToday.toLocaleString()}</strong>
+        </div>
+        <div className="rounded-xl border border-border/80 bg-card/25 px-4 py-3 flex items-center justify-between text-xs">
+          <span className="text-muted-foreground font-semibold">API Requests ({range})</span>
+          <strong className="font-mono text-foreground">
+            {stats.api.totalRequests.toLocaleString()}
+            {stats.api.errorCount > 0 && (
+              <span className="text-red-400 ml-1">({stats.api.errorCount} err)</span>
+            )}
+          </strong>
+        </div>
+        <div className="rounded-xl border border-border/80 bg-card/25 px-4 py-3 flex items-center justify-between text-xs">
+          <span className="text-muted-foreground font-semibold">Storage Used</span>
+          <strong className="font-mono text-foreground">
+            {(userStats.storageUsedBytes / (1024 * 1024 * 1024)).toFixed(2)} GB
+          </strong>
+        </div>
+      </div>
+
       {/* Operational Highlights Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Most-Used Tools in Range */}
+        {/* Most-Used Tools */}
         <div className="border border-border rounded-2xl bg-card/30 p-5 space-y-4">
           <div className="flex justify-between items-center">
             <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -246,7 +300,7 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
             </div>
           ) : (
             <div className="space-y-2.5">
-              {stats.topTools.map((t) => (
+              {stats.topTools.slice(0, 5).map((t) => (
                 <div
                   key={t.toolId}
                   className="p-3 rounded-xl border border-border bg-card/40 flex items-center justify-between"
@@ -265,7 +319,7 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
                       </span>
                     ) : (
                       <span className="block text-[10px] text-emerald-400 font-semibold">
-                        100% success
+                        0 failures logged
                       </span>
                     )}
                   </div>
@@ -294,7 +348,7 @@ export function AdminOverviewDashboard({ initialStats }: AdminOverviewDashboardP
           {stats.highestFailureTools.length === 0 ? (
             <div className="py-8 text-center text-xs text-muted-foreground">
               <CheckCircle2 className="h-6 w-6 text-emerald-400 mx-auto mb-2" />
-              Zero failures recorded for this time range. All tools running reliably!
+              Zero tool execution failures recorded for this time range.
             </div>
           ) : (
             <div className="space-y-2.5">

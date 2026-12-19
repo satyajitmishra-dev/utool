@@ -2,9 +2,8 @@ import React from "react";
 import { getAuthUser } from "@/lib/auth-server";
 import { isAdmin } from "@/app/actions/support";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { runWebsiteQualityAudit } from "@/lib/seo/quality-audit";
-import { ArrowLeft, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 
 export const metadata = {
   title: "Quality & Compliance Audit | UTool Admin",
@@ -23,22 +22,14 @@ export default async function AdminQualityAuditPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-6 md:p-10 max-w-6xl mx-auto space-y-8">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Admin
-          </Link>
-          <h1 className="text-2xl font-extrabold tracking-tight">
-            Website Quality &amp; AdSense Compliance Audit
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Generated at {new Date(report.generatedAt).toLocaleString()}
-          </p>
-        </div>
+    <div className="p-6 md:p-8 max-w-6xl mx-auto space-y-8">
+      <div className="space-y-1 border-b border-border pb-5">
+        <h1 className="text-2xl font-extrabold tracking-tight">
+          Website Quality &amp; AdSense Compliance Audit
+        </h1>
+        <p className="text-xs text-muted-foreground">
+          Generated at {new Date(report.generatedAt).toLocaleString()}
+        </p>
       </div>
 
       {/* Summary Cards */}

@@ -1,79 +1,76 @@
 import React from "react";
 import Link from "next/link";
 import { Container } from "@/components/ui/section";
-import { Box, Heart } from "lucide-react";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border/40 py-16 bg-card/10 select-none relative z-10 mt-auto">
-      <Container className="grid grid-cols-2 md:grid-cols-5 gap-12 text-left">
-        <div className="space-y-4 col-span-2 md:col-span-1">
-          <div className="flex items-center gap-2">
-            <div className="relative flex h-9 w-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-500 text-white items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.4)]">
-              <div className="absolute inset-0 rounded-xl animate-pulse bg-white/10" />
-              <Box className="h-4.5 w-4.5 relative z-10" />
-            </div>
-            <span className="font-extrabold tracking-tight text-xl text-foreground">
-              utool<span className="text-indigo-500 font-black">.</span>
+    <footer className="border-t border-border py-14 bg-background relative z-10 mt-auto">
+      <Container className="grid grid-cols-2 md:grid-cols-5 gap-10 text-left">
+        <div className="space-y-3 col-span-2 md:col-span-1">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-[22px] font-extrabold tracking-[-0.02em] text-foreground"
+            style={{ fontFamily: "var(--font-bricolage), var(--font-sans)" }}
+          >
+            <i className="grid h-7 w-7 place-items-center rounded-[9px] bg-[#5a36f0] text-[16px] font-extrabold not-italic text-white">
+              u
+            </i>
+            <span>
+              utool<b className="text-[#5a36f0]">.</b>
             </span>
-          </div>
-          <p className="text-caption text-muted-foreground leading-relaxed pt-1">
-            The browser-native utility operating system. Real-time client compilers, zero server logging.
+          </Link>
+          <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+            A simple online workspace for everyday PDF, image, text, media, and developer tasks. Made to be used, not studied.
           </p>
-          <div className="text-[10px] text-muted-foreground/60 flex items-center gap-1">
-            <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />
-            <span>Built for the privacy-first web</span>
-          </div>
         </div>
 
         <div>
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-4">Company</h4>
-          <ul className="space-y-2.5 text-caption text-muted-foreground">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-3.5">Explore</h4>
+          <ul className="space-y-2 text-xs text-muted-foreground">
             <li><Link href="/about" className="hover:text-foreground transition-colors">About</Link></li>
-            <li><Link href="/careers" className="hover:text-foreground transition-colors">Careers</Link></li>
-            <li><Link href="/blog" className="hover:text-foreground transition-colors">Blog</Link></li>
+            <li><Link href="/blog" className="hover:text-foreground transition-colors">Blog &amp; Guides</Link></li>
             <li><Link href="/editorial-policy" className="hover:text-foreground transition-colors">Editorial Policy</Link></li>
+            <li><Link href="/authors" className="hover:text-foreground transition-colors">Authors</Link></li>
             <li><Link href="/contact" className="hover:text-foreground transition-colors">Contact</Link></li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-4">Resources</h4>
-          <ul className="space-y-2.5 text-caption text-muted-foreground">
-            <li><Link href="/support" className="hover:text-foreground transition-colors">Help Center</Link></li>
-            <li><Link href="/why-local-processing" className="hover:text-foreground transition-colors">API & Specs</Link></li>
-            <li><Link href="/tools/developer-tools" className="hover:text-foreground transition-colors">Developers</Link></li>
-            <li><Link href="/changelog" className="hover:text-foreground transition-colors">Roadmap</Link></li>
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-3.5">Resources</h4>
+          <ul className="space-y-2 text-xs text-muted-foreground">
+            <li><Link href="/why-local-processing" className="hover:text-foreground transition-colors">How Processing Works</Link></li>
+            <li><Link href="/tools" className="hover:text-foreground transition-colors">All Tools</Link></li>
             <li><Link href="/changelog" className="hover:text-foreground transition-colors">Changelog</Link></li>
+            <li><Link href="/support" className="hover:text-foreground transition-colors">Support Center</Link></li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-4">Legal</h4>
-          <ul className="space-y-2.5 text-caption text-muted-foreground">
-            <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link></li>
-            <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link></li>
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-3.5">Legal</h4>
+          <ul className="space-y-2 text-xs text-muted-foreground">
+            <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link></li>
+            <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link></li>
             <li><Link href="/disclaimer" className="hover:text-foreground transition-colors">Disclaimer</Link></li>
             <li><Link href="/security" className="hover:text-foreground transition-colors">Security</Link></li>
-            <li><Link href="/cookies" className="hover:text-foreground transition-colors">Cookies</Link></li>
+            <li><Link href="/cookies" className="hover:text-foreground transition-colors">Cookies Policy</Link></li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-4">Tools</h4>
-          <ul className="space-y-2.5 text-caption text-muted-foreground">
-            <li><Link href="/tools/pdf-tools" className="hover:text-foreground transition-colors">PDF</Link></li>
-            <li><Link href="/tools/image-tools" className="hover:text-foreground transition-colors">Image</Link></li>
-            <li><Link href="/tools/developer-tools" className="hover:text-foreground transition-colors">Developer</Link></li>
-            <li><Link href="/tools/resume-tools" className="hover:text-foreground transition-colors">Resume</Link></li>
-            <li><Link href="/tools/media-tools" className="hover:text-foreground transition-colors">Media</Link></li>
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-foreground mb-3.5">Categories</h4>
+          <ul className="space-y-2 text-xs text-muted-foreground">
+            <li><Link href="/tools/pdf-tools" className="hover:text-foreground transition-colors">PDF Tools</Link></li>
+            <li><Link href="/tools/image-tools" className="hover:text-foreground transition-colors">Image Tools</Link></li>
+            <li><Link href="/tools/developer-tools" className="hover:text-foreground transition-colors">Developer Tools</Link></li>
+            <li><Link href="/tools/text-tools" className="hover:text-foreground transition-colors">Text Tools</Link></li>
+            <li><Link href="/tools/ai-tools" className="hover:text-foreground transition-colors">AI &amp; OCR Tools</Link></li>
           </ul>
         </div>
       </Container>
-      
-      <Container className="border-t border-border/20 mt-12 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-caption text-muted-foreground/60">
-        <span>© {new Date().getFullYear()} Utool Inc. All rights reserved.</span>
-        <span>Hosted on Vercel Edge Server</span>
+
+      <Container className="border-t border-border mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span>© {new Date().getFullYear()} UTool (utool.in). All rights reserved.</span>
+        <span>Local-first browser tools · Transparent privacy</span>
       </Container>
     </footer>
   );

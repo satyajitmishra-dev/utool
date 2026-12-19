@@ -6,29 +6,45 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Save, RefreshCw, Shield, Sliders, Settings } from "lucide-react";
-import { QuotaLimitSettings, QuotaResourceType, QuotaTier } from "@/lib/quota/quota-types";
+import { Save, RefreshCw, Shield, Sliders, Settings, AlertTriangle, RotateCcw } from "lucide-react";
+import { QuotaLimitSettings, QuotaTier } from "@/lib/quota/quota-types";
 
 export function QuotaSettingsPanel() {
   const { refresh: refreshUserQuota } = useQuota();
   const [settings, setSettings] = useState<QuotaLimitSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resettingAll, setResettingAll] = useState(false);
+  const [newSlug, setNewSlug] = useState("");
 
   const fetchSettings = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch("/api/quota");
-      if (!res.ok) throw new Error("Failed to fetch limits configuration");
+      const res = await fetch("/api/quota", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (data.databaseQuotaExceeded || !data.limits) {
+        setLoadError(
+          data.databaseQuotaExceeded
+            ? "Firestore daily quota exceeded (RESOURCE_EXHAUSTED). Live limits cannot be loaded or edited right now."
+            : "Quota limit matrix was not returned by /api/quota."
+        );
+        setSettings(null);
+        return;
+      }
       setSettings({
         limits: data.limits || {},
         toolCosts: data.toolCosts || {},
-        quotaDisabled: data.quotaDisabled || false,
-        maintenanceMode: data.maintenanceMode || false,
-      } as any);
+        quotaDisabled: Boolean(data.quotaDisabled),
+        maintenanceMode: Boolean(data.maintenanceMode),
+        manualResetTime: data.manualResetTime || null,
+      });
     } catch (e: any) {
-      toast.error("Error loading quota settings: " + e.message);
+      const msg = e?.message || "Failed to fetch limits configuration";
+      setLoadError(msg);
+      toast.error("Error loading quota settings: " + msg);
     } finally {
       setLoading(false);
     }
@@ -56,61 +72,100 @@ export function QuotaSettingsPanel() {
       });
 
       if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(errorText || "Save request failed");
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error || `HTTP ${res.status}`);
       }
 
-      toast.success("Quota configurations saved successfully.", { id: toastId });
-      await refreshUserQuota(); // Sync current client-side state
+      toast.success("Quota configurations saved and audited.", { id: toastId });
+      await refreshUserQuota();
+      await fetchSettings();
     } catch (e: any) {
-      console.error("[Quota settings save] Error:", e);
       toast.error("Failed to save changes: " + e.message, { id: toastId });
     } finally {
       setSaving(false);
     }
   };
 
+  const handleGlobalReset = async () => {
+    if (!confirm("Trigger a global daily quota reset for all users? Active daily counters will reset to 0 on next check.")) {
+      return;
+    }
+    setResettingAll(true);
+    try {
+      const res = await fetch("/api/quota/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_all" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Global reset failed");
+      toast.success("Global quota reset signal recorded.");
+      await refreshUserQuota();
+      await fetchSettings();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to trigger global reset");
+    } finally {
+      setResettingAll(false);
+    }
+  };
+
   const updateLimit = (tier: string, resource: string, value: string) => {
     if (!settings) return;
-    const numVal = value.trim().toLowerCase() === "unlimited" ? "unlimited" : parseInt(value) || 0;
-    
-    setSettings((prev: any) => ({
-      ...prev,
-      limits: {
-        ...prev.limits,
-        [tier]: {
-          ...prev.limits[tier],
-          [resource]: numVal,
-        },
-      },
-    }));
+    const trimmed = value.trim().toLowerCase();
+    const parsedVal: number | "unlimited" =
+      trimmed === "unlimited" ? "unlimited" : Math.max(0, parseInt(trimmed, 10) || 0);
+
+    setSettings((prev) =>
+      prev
+        ? {
+            ...prev,
+            limits: {
+              ...prev.limits,
+              [tier]: {
+                ...(prev.limits as any)[tier],
+                [resource]: parsedVal,
+              },
+            },
+          }
+        : prev
+    );
   };
 
   const updateToolCost = (toolSlug: string, field: "resource" | "cost", value: any) => {
     if (!settings) return;
-    const finalVal = field === "cost" ? (parseInt(value) || 0) : value;
+    const finalVal = field === "cost" ? Math.max(1, parseInt(value, 10) || 1) : value;
 
-    setSettings((prev: any) => ({
-      ...prev,
-      toolCosts: {
-        ...prev.toolCosts,
-        [toolSlug]: {
-          ...(prev.toolCosts[toolSlug] || { resource: "daily_uses", cost: 1 }),
-          [field]: finalVal,
-        },
-      },
-    }));
+    setSettings((prev) =>
+      prev
+        ? {
+            ...prev,
+            toolCosts: {
+              ...prev.toolCosts,
+              [toolSlug]: {
+                ...(prev.toolCosts[toolSlug] || { resource: "daily_uses", cost: 1 }),
+                [field]: finalVal,
+              },
+            },
+          }
+        : prev
+    );
   };
 
-  const addCustomTool = (toolSlug: string) => {
-    if (!settings || !toolSlug.trim()) return;
-    setSettings((prev: any) => ({
-      ...prev,
-      toolCosts: {
-        ...prev.toolCosts,
-        [toolSlug.trim()]: { resource: "daily_uses", cost: 1 },
-      },
-    }));
+  const addCustomTool = () => {
+    const clean = newSlug.trim().toLowerCase();
+    if (!settings || !clean) return;
+    setSettings((prev) =>
+      prev
+        ? {
+            ...prev,
+            toolCosts: {
+              ...prev.toolCosts,
+              [clean]: { resource: "daily_uses", cost: 1 },
+            },
+          }
+        : prev
+    );
+    setNewSlug("");
   };
 
   if (loading) {
@@ -122,7 +177,17 @@ export function QuotaSettingsPanel() {
     );
   }
 
-  if (!settings) return null;
+  if (loadError || !settings) {
+    return (
+      <GlassCard className="p-8 border-amber-500/30 bg-amber-500/10 flex flex-col items-center gap-3 text-center" hover={false}>
+        <AlertTriangle className="h-7 w-7 text-amber-400" />
+        <p className="text-sm font-bold text-foreground">{loadError || "Unable to load quota settings"}</p>
+        <Button variant="outline" size="sm" onClick={fetchSettings}>
+          <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry
+        </Button>
+      </GlassCard>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -134,28 +199,45 @@ export function QuotaSettingsPanel() {
           </div>
           <div className="space-y-0.5">
             <h4 className="text-sm font-black text-foreground uppercase tracking-wider">Dynamic Quota Control Matrix</h4>
-            <p className="text-xs text-muted-foreground">Changes propagate instantly across Redis cache and Firestore databases.</p>
+            <p className="text-xs text-muted-foreground">
+              Backed by Firestore <code className="font-mono">system_settings/quota_limits</code> and cached in Redis.
+              {settings.manualResetTime && (
+                <span className="ml-2">
+                  Last global reset: <strong className="text-foreground">{new Date(settings.manualResetTime).toLocaleString()}</strong>
+                </span>
+              )}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <Button
+            variant="outline"
+            onClick={handleGlobalReset}
+            disabled={resettingAll || saving}
+            className="text-xs"
+          >
+            <RotateCcw className={`mr-1.5 h-3.5 w-3.5 ${resettingAll ? "animate-spin" : ""}`} />
+            Reset All Daily
+          </Button>
+
           <Button
             variant="outline"
             onClick={fetchSettings}
             disabled={saving}
-            className="w-full md:w-auto text-xs"
+            className="text-xs"
           >
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            Reload Config
+            Reload
           </Button>
 
           <Button
             onClick={handleSave}
             disabled={saving}
-            className="w-full md:w-auto text-xs bg-purple-600 hover:bg-purple-700 text-white font-bold"
+            className="text-xs bg-purple-600 hover:bg-purple-700 text-white font-bold"
           >
             <Save className="mr-1.5 h-3.5 w-3.5" />
-            Save Configuration
+            {saving ? "Saving..." : "Save Configuration"}
           </Button>
         </div>
       </GlassCard>
@@ -213,7 +295,7 @@ export function QuotaSettingsPanel() {
                 <th className="pb-3">Subscription Tier</th>
                 <th className="pb-3">Daily Tool Uses</th>
                 <th className="pb-3">AI Credits</th>
-                <th className="pb-3">Storage footprint (Bytes)</th>
+                <th className="pb-3">Storage (Bytes)</th>
                 <th className="pb-3">API Limit (Req/Day)</th>
               </tr>
             </thead>
@@ -299,19 +381,14 @@ export function QuotaSettingsPanel() {
         {/* Add custom tool cost config */}
         <div className="pt-4 border-t border-border flex flex-col sm:flex-row gap-3">
           <Input
-            id="new-tool-slug"
             type="text"
+            value={newSlug}
+            onChange={(e) => setNewSlug(e.target.value)}
             placeholder="Add tool slug (e.g. text-summarizer)"
             className="h-9 text-xs bg-background border-border text-foreground"
           />
           <Button
-            onClick={() => {
-              const val = (document.getElementById("new-tool-slug") as HTMLInputElement)?.value;
-              if (val) {
-                addCustomTool(val);
-                (document.getElementById("new-tool-slug") as HTMLInputElement).value = "";
-              }
-            }}
+            onClick={addCustomTool}
             size="sm"
             variant="outline"
             className="border-border text-foreground hover:bg-muted"

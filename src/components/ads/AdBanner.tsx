@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { AdPlacementConfig } from "@/lib/ads/types";
 import { pushAdSenseEvent } from "@/lib/ads/providers";
+import { isRealAdSenseSlotId, normalizeAdSenseClientId } from "@/lib/ads/constants";
 import { getReservationClasses } from "@/lib/ads/sizes";
 import { cn } from "@/utils/cn";
 
@@ -24,49 +25,28 @@ export function AdBanner({
   onAdFailed,
 }: AdBannerProps) {
   const isAuto = size === "auto";
+  const hasRealSlot = !testAds && isRealAdSenseSlotId(placementConfig.adUnitId);
+  const clientId = normalizeAdSenseClientId(publisherId);
 
-  // Trigger load tracking events
   useEffect(() => {
-    if (testAds) {
-      const timer = setTimeout(onAdLoaded, 600); // Simulate network load
-      return () => clearTimeout(timer);
-    } else {
-      // In production: trigger Google AdSense
-      try {
-        pushAdSenseEvent();
-        onAdLoaded();
-      } catch (err: any) {
-        onAdFailed(err.message || "AdSense push error");
-      }
+    if (!hasRealSlot) return;
+    try {
+      pushAdSenseEvent();
+      onAdLoaded();
+    } catch (err: any) {
+      onAdFailed(err?.message || "AdSense push error");
     }
-  }, [testAds, onAdLoaded, onAdFailed]);
+  }, [hasRealSlot, onAdLoaded, onAdFailed]);
 
-  // Size details
+  // Do not render fake "Test Ad Unit" boxes or invalid non-numeric AdSense slots.
+  // Until numeric manual slot IDs are configured in Admin / Firestore, Google Auto Ads handles delivery.
+  if (!hasRealSlot) {
+    return null;
+  }
+
   const [w, h] = !isAuto ? size.split("x") : ["100%", "auto"];
   const reservationClass = getReservationClasses(size);
 
-  if (testAds) {
-    return (
-      <div
-        className={cn(
-          "bg-neutral-800/10 border border-dashed border-neutral-700/30 rounded-xl flex flex-col items-center justify-center p-3 text-center",
-          reservationClass
-        )}
-      >
-        <span className="text-[10px] font-black text-neutral-400/30 uppercase tracking-widest">
-          Test Ad Unit
-        </span>
-        <span className="text-xs text-neutral-500 font-bold">
-          {placementConfig.name} ({size})
-        </span>
-        <span className="text-[9px] text-neutral-600">
-          ID: {placementConfig.adUnitId}
-        </span>
-      </div>
-    );
-  }
-
-  // Production Google AdSense HTML Block
   return (
     <div className={cn("overflow-hidden flex items-center justify-center", reservationClass)}>
       <ins
@@ -76,7 +56,7 @@ export function AdBanner({
           width: isAuto ? "100%" : `${w}px`,
           height: isAuto ? "auto" : `${h}px`,
         }}
-        data-ad-client={publisherId}
+        data-ad-client={clientId}
         data-ad-slot={placementConfig.adUnitId}
         data-ad-format={isAuto ? "auto" : undefined}
         data-full-width-responsive={isAuto ? "true" : undefined}

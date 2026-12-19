@@ -3,14 +3,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import {
-  Search,
-  Copy,
-  Check,
-  ChevronRight,
-  X,
-  Layers,
-} from "lucide-react";
+import { Search, Copy, Check, ChevronRight, X, Layers, RefreshCw } from "lucide-react";
 import { ApplicationErrorRecord } from "@/lib/observability/types";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -26,21 +19,61 @@ interface AdminErrorsClientProps {
 }
 
 export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrorsClientProps) {
-  const [errors] = useState<ApplicationErrorRecord[]>(initialErrors);
+  const [grouped, setGrouped] = useState(initialGrouped);
+  const [errors, setErrors] = useState<ApplicationErrorRecord[]>(initialErrors);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [inspectError, setInspectError] = useState<ApplicationErrorRecord | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/errors", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.success) {
+        setGrouped(data.groupedErrors || []);
+        setErrors(data.recentErrors || []);
+        toast.success("Error telemetry refreshed.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to refresh errors");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleUpdateStatus = async (errorId: string, nextStatus: "open" | "investigating" | "resolved") => {
+    setUpdatingStatus(true);
+    try {
+      const res = await fetch("/api/admin/errors", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: errorId, status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update status");
+      setErrors((prev) => prev.map((e) => (e.id === errorId ? { ...e, status: nextStatus } : e)));
+      setInspectError((prev) => (prev && prev.id === errorId ? { ...prev, status: nextStatus } : prev));
+      toast.success(`Error marked as ${nextStatus}.`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update error status");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
 
   const categories = useMemo(() => {
-    const list = Array.from(new Set(initialGrouped.map((g) => g.code)));
+    const list = Array.from(new Set(grouped.map((g) => g.code)));
     return ["ALL", ...list];
-  }, [initialGrouped]);
+  }, [grouped]);
 
   const filteredErrors = useMemo(() => {
     return errors.filter((err) => {
-      const matchesCategory =
-        selectedCategory === "ALL" || err.code === selectedCategory;
+      const matchesCategory = selectedCategory === "ALL" || err.code === selectedCategory;
       const q = search.toLowerCase().trim();
       const matchesSearch =
         !q ||
@@ -64,22 +97,26 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
     <div className="space-y-6">
       {/* Grouped Error Categories Grid */}
       <div className="space-y-3">
-        <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-          <Layers className="h-4 w-4 text-primary" />
-          Frequency by Error Classification
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Layers className="h-4 w-4 text-primary" />
+            Frequency by Error Classification
+          </h3>
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing} className="rounded-xl h-8">
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${refreshing ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {initialGrouped.length === 0 ? (
+          {grouped.length === 0 ? (
             <div className="col-span-full py-6 text-center text-xs text-muted-foreground border border-dashed border-border rounded-xl">
               No recent application errors recorded.
             </div>
           ) : (
-            initialGrouped.map((grp) => (
+            grouped.map((grp) => (
               <div
                 key={grp.code}
-                onClick={() =>
-                  setSelectedCategory(selectedCategory === grp.code ? "ALL" : grp.code)
-                }
+                onClick={() => setSelectedCategory(selectedCategory === grp.code ? "ALL" : grp.code)}
                 className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                   selectedCategory === grp.code
                     ? "border-primary bg-primary/10 shadow-sm"
@@ -87,16 +124,12 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
                 }`}
               >
                 <div className="flex justify-between items-center mb-1">
-                  <span className="font-mono text-xs font-bold text-foreground">
-                    {grp.code}
-                  </span>
+                  <span className="font-mono text-xs font-bold text-foreground">{grp.code}</span>
                   <span className="text-xs font-black px-2 py-0.5 rounded-full bg-red-500/10 text-red-400">
                     {grp.count} {grp.count === 1 ? "event" : "events"}
                   </span>
                 </div>
-                <p className="text-[11px] text-muted-foreground line-clamp-1 mt-1">
-                  {grp.recentMessage}
-                </p>
+                <p className="text-[11px] text-muted-foreground line-clamp-1 mt-1">{grp.recentMessage}</p>
                 <span className="text-[9px] text-muted-foreground/60 block mt-2">
                   Last seen: {new Date(grp.lastSeen).toLocaleString()}
                 </span>
@@ -143,6 +176,7 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
             <thead className="bg-muted/30 border-b border-border text-muted-foreground font-semibold">
               <tr>
                 <th className="py-3 px-4">Error Category</th>
+                <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Correlation ID</th>
                 <th className="py-3 px-4">Message</th>
                 <th className="py-3 px-4">Tool / Route</th>
@@ -153,7 +187,7 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
             <tbody className="divide-y divide-border/60">
               {filteredErrors.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                  <td colSpan={7} className="py-12 text-center text-muted-foreground">
                     No application errors match the selected filter.
                   </td>
                 </tr>
@@ -163,6 +197,19 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
                     <td className="py-3.5 px-4">
                       <span className="font-mono font-bold text-[11px] px-2 py-0.5 rounded-md bg-red-500/10 text-red-400 border border-red-500/20">
                         {err.code}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span
+                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${
+                          err.status === "resolved"
+                            ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                            : err.status === "investigating"
+                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                            : "bg-red-500/10 text-red-400 border-red-500/20"
+                        }`}
+                      >
+                        {err.status || "open"}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-[11px]">
@@ -181,18 +228,12 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
                         </button>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 max-w-xs truncate text-muted-foreground font-medium">
-                      {err.message}
-                    </td>
+                    <td className="py-3.5 px-4 max-w-xs truncate text-muted-foreground font-medium">{err.message}</td>
                     <td className="py-3.5 px-4 text-muted-foreground">
                       {err.toolId ? (
-                        <span className="font-mono text-[11px] text-purple-400">
-                          {err.toolId}
-                        </span>
+                        <span className="font-mono text-[11px] text-purple-400">{err.toolId}</span>
                       ) : err.route ? (
-                        <span className="font-mono text-[11px] text-blue-400">
-                          {err.route}
-                        </span>
+                        <span className="font-mono text-[11px] text-blue-400">{err.route}</span>
                       ) : (
                         "—"
                       )}
@@ -220,16 +261,13 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
       {/* Error Inspection Modal */}
       {inspectError && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-fade-in">
-            {/* Modal Header */}
+          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl">
             <div className="p-5 border-b border-border flex items-center justify-between">
               <div className="space-y-0.5">
                 <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-red-400">
                   {inspectError.code}
                 </span>
-                <h3 className="text-base font-bold text-foreground">
-                  Diagnostic Error Details
-                </h3>
+                <h3 className="text-base font-bold text-foreground">Diagnostic Error Details</h3>
               </div>
               <button
                 onClick={() => setInspectError(null)}
@@ -239,7 +277,6 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
               </button>
             </div>
 
-            {/* Modal Content */}
             <div className="p-5 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3 rounded-xl border border-border bg-muted/20">
@@ -260,7 +297,6 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
                 </div>
               </div>
 
-              {/* Safe Message vs Internal Error */}
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                   Internal Error Message
@@ -279,7 +315,6 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
                 </div>
               </div>
 
-              {/* Stack Trace (if present server-side) */}
               {inspectError.stackTrace && (
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
@@ -290,15 +325,26 @@ export function AdminErrorsClient({ initialGrouped, initialErrors }: AdminErrors
                   </pre>
                 </div>
               )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground mr-1">Set Status:</span>
+                {(["open", "investigating", "resolved"] as const).map((st) => (
+                  <Button
+                    key={st}
+                    size="sm"
+                    variant={inspectError.status === st ? "primary" : "outline"}
+                    disabled={updatingStatus}
+                    onClick={() => handleUpdateStatus(inspectError.id, st)}
+                    className="capitalize text-xs h-8 rounded-lg"
+                  >
+                    {st}
+                  </Button>
+                ))}
+              </div>
             </div>
 
-            {/* Modal Footer */}
             <div className="p-4 border-t border-border flex justify-end gap-2 bg-muted/10">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setInspectError(null)}
-              >
+              <Button variant="outline" size="sm" onClick={() => setInspectError(null)}>
                 Close
               </Button>
             </div>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
 import { ProProvider } from "@/context/pro-context";
@@ -14,24 +14,33 @@ import { QuotaProvider } from "@/lib/quota/quota-hooks";
 import { QuotaModal } from "@/components/quota/QuotaModal";
 import { Analytics } from "@vercel/analytics/next";
 import { ExperienceProvider } from "@/context/ExperienceContext";
-import { CookieConsentBanner } from "@/components/legal/CookieConsentBanner";
+import { DEFAULT_ADSENSE_PUB_ID } from "@/lib/ads/constants";
 
-const inter = Inter({
-  variable: "--font-inter",
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
+  weight: ["500", "700", "800"],
+  display: "swap",
+});
+
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "UTool — Your All-in-One Online Workspace",
+  title: "UTool — Do it in one click",
   description:
-    "130+ live PDF, image, developer, text, media, and AI tools in one simple workspace. Fast browser-based processing for core tools and transparent cloud-assisted AI.",
+    "Just type what you want to do. Merge a PDF, shrink a photo, tidy JSON, count words, and use 130+ live tools in one simple workspace.",
   manifest: "/manifest.json",
   metadataBase: new URL("https://utool.in"),
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
     other: {
       "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || "",
+      "google-adsense-account": DEFAULT_ADSENSE_PUB_ID,
     },
   },
 };
@@ -45,7 +54,14 @@ export default function RootLayout({
   const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID;
 
   return (
-    <html lang="en" className={`${inter.variable} h-full`} suppressHydrationWarning>
+    <html lang="en" className={`${bricolage.variable} ${dmSans.variable} h-full`} suppressHydrationWarning>
+      <head>
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${DEFAULT_ADSENSE_PUB_ID}`}
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-full flex flex-col font-sans antialiased bg-background text-foreground" suppressHydrationWarning>
         {gaId && (
           <>
@@ -91,10 +107,8 @@ export default function RootLayout({
                 <ProProvider>
                   <AdProvider>
                     {children}
-                    <AdSlot placement="bottom-mobile" />
                   </AdProvider>
                   <FloatingSupport />
-                  <CookieConsentBanner />
                   <QuotaModal />
                   <Toaster
                     position="top-center"
