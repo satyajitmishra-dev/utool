@@ -48,10 +48,10 @@ const PdfToJpgTool = dynamic(
   () => import("@/components/tools/pdf/pdf-to-jpg-tool").then((mod) => mod.PdfToJpgTool),
   { ssr: false }
 );
-const QRGeneratorPage = dynamic(() => import("@/app/(tools)/qr-generator/page"), { ssr: false });
-const URLShortenerPage = dynamic(() => import("@/app/(tools)/url-shortener/page"), { ssr: false });
-const ResumeBuilderPage = dynamic(() => import("@/app/(tools)/resume-builder/page"), { ssr: false });
-const WebPConverterPage = dynamic(() => import("@/app/(tools)/image-tools/webp-converter/page"), { ssr: false });
+const QRGeneratorPage = dynamic(() => import("@/components/tools/pages/qr-generator-client"), { ssr: false });
+const URLShortenerPage = dynamic(() => import("@/components/tools/pages/url-shortener-client"), { ssr: false });
+const ResumeBuilderPage = dynamic(() => import("@/components/tools/pages/resume-builder-client"), { ssr: false });
+const WebPConverterPage = dynamic(() => import("@/components/tools/pages/webp-converter-client"), { ssr: false });
 const DeveloperWorkspace = dynamic(
   () => import("@/components/developer/Workspace").then((mod) => mod.DeveloperWorkspace),
   { ssr: false }
