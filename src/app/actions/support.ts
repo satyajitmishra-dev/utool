@@ -203,9 +203,10 @@ const ticketSchema = z.object({
   email: z.string().email("Invalid email address"),
   toolSlug: z.string().optional(),
   issueType: z.enum(["bug_report", "billing", "feature_request", "tool_error", "general"]),
+  topicLabel: z.string().max(60).optional(),
   subject: z.string().min(4, "Subject must be at least 4 characters").max(150),
   message: z.string().min(10, "Message must be at least 10 characters").max(5000),
-  priority: z.enum(["low", "medium", "high"]),
+  priority: z.enum(["low", "medium", "high", "urgent"]),
 });
 
 export async function submitTicketAction(prevState: any, formData: FormData) {
@@ -215,6 +216,7 @@ export async function submitTicketAction(prevState: any, formData: FormData) {
       email: formData.get("email"),
       toolSlug: formData.get("toolSlug") || undefined,
       issueType: formData.get("issueType"),
+      topicLabel: formData.get("topicLabel") || undefined,
       subject: formData.get("subject"),
       message: formData.get("message"),
       priority: formData.get("priority"),
@@ -222,12 +224,24 @@ export async function submitTicketAction(prevState: any, formData: FormData) {
 
     const validated = ticketSchema.parse(rawData);
     const user = await getAuthUser();
-    const screenshotFile = formData.get("screenshot") as File | null;
 
-    let screenshotUrl = "";
-    if (screenshotFile && screenshotFile.size > 0) {
-      screenshotUrl = await uploadScreenshot(screenshotFile);
-    }
+    // Support multiple screenshots (`screenshots`) plus legacy single `screenshot`
+    const multiFiles = formData
+      .getAll("screenshots")
+      .filter((item): item is File => item instanceof File && item.size > 0 && item.type.startsWith("image/") && item.size <= 8 * 1024 * 1024)
+      .slice(0, 4);
+    const legacyFile = formData.get("screenshot");
+    const filesToUpload =
+      multiFiles.length > 0
+        ? multiFiles
+        : legacyFile instanceof File && legacyFile.size > 0 && legacyFile.type.startsWith("image/") && legacyFile.size <= 8 * 1024 * 1024
+        ? [legacyFile]
+        : [];
+
+    const uploadedUrls = (
+      await Promise.all(filesToUpload.map((file) => uploadScreenshot(file)))
+    ).filter((url): url is string => Boolean(url));
+    const screenshotUrl = uploadedUrls[0] || "";
 
     const categoryMap: Record<string, TicketCategory> = {
       bug_report: "Bug Report",
@@ -240,6 +254,7 @@ export async function submitTicketAction(prevState: any, formData: FormData) {
       low: "Low",
       medium: "Medium",
       high: "High",
+      urgent: "Critical",
     };
 
     const category = categoryMap[validated.issueType] || "General";
@@ -270,6 +285,9 @@ export async function submitTicketAction(prevState: any, formData: FormData) {
     if (validated.toolSlug) {
       ticketData.toolSlug = validated.toolSlug;
     }
+    if (validated.topicLabel) {
+      ticketData.metadata = { topic: validated.topicLabel };
+    }
 
     const ticket = await SupportServerService.createTicket(ticketData);
     const ticketId = ticket.id;
@@ -279,7 +297,8 @@ export async function submitTicketAction(prevState: any, formData: FormData) {
       ticketId,
       user?.uid || 'guest',
       'User',
-      validated.message
+      validated.message,
+      uploadedUrls
     );
 
     // Send Receipt Email to User
@@ -305,7 +324,13 @@ export async function submitTicketAction(prevState: any, formData: FormData) {
     });
 
     revalidatePath("/dashboard/support");
-    return { success: true, ticketId, message: "Support ticket created successfully!" };
+    return {
+      success: true,
+      ticketId,
+      attachmentsAttempted: filesToUpload.length,
+      attachmentsUploaded: uploadedUrls.length,
+      message: "Support ticket created successfully!",
+    };
   } catch (error) {
     console.error("[Ticket Action Error]:", error);
     if (error instanceof z.ZodError) {

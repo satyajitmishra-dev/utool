@@ -146,9 +146,9 @@ export function FloatingSupport() {
         onClose={() => setIsFormOpen(false)}
         size="lg"
       >
-        <SupportForm 
-          onSuccess={() => setIsFormOpen(false)} 
-          className="border-none bg-transparent shadow-none p-0 sm:p-0 md:p-0 rounded-none overflow-visible"
+        <SupportForm
+          embedded
+          className="max-w-none"
         />
       </Modal>
 
